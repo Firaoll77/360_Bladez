@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import type { Barber, Service } from "@prisma/client";
@@ -24,6 +24,8 @@ import {
   ChevronRight,
   Clock,
   CheckCircle2,
+  AlertCircle,
+  RotateCw,
 } from "lucide-react";
 import { intervalsOverlap, type BusyInterval } from "@/lib/slots";
 
@@ -64,8 +66,18 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
 
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [slotTakenAlert, setSlotTakenAlert] = useState<{ slotMin: number; date: string } | null>(null);
   const [done, setDone] = useState<{ id: string } | null>(null);
   const [pending, startTransition] = useTransition();
+
+  function refreshSlots() {
+    if (!barberId) return;
+    queueMicrotask(() => setLoadingSlots(true));
+    fetchDayAppointments(barberId, date)
+      .then((busy) => setDayBusy(busy))
+      .catch(() => setDayBusy([]))
+      .finally(() => setLoadingSlots(false));
+  }
 
   const service = services[0];
   const barber = barbers.find((b) => b.id === barberId);
@@ -74,7 +86,9 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
   useEffect(() => {
     if (!barberId) return;
     let active = true;
-    setLoadingSchedule(true);
+    queueMicrotask(() => {
+      if (active) setLoadingSchedule(true);
+    });
     fetchBarberSchedule(barberId, today, maxDate)
       .then((entries) => { if (active) setSchedule(entries); })
       .catch(() => { if (active) setSchedule([]); })
@@ -84,7 +98,7 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
 
   /** Get effective hours for a barber on a date.
    *  No entry = shop defaults (fully available). */
-  function getBarberHours(bId: string, d: string): { openMin: number; closeMin: number; available: boolean } {
+  const getBarberHours = useCallback((bId: string, d: string): { openMin: number; closeMin: number; available: boolean } => {
     const entry = schedule.find((e) => e.barberId === bId && e.date === d);
     if (!entry) return { openMin: OPEN_MIN, closeMin: CLOSE_MIN, available: true };
     return {
@@ -92,7 +106,7 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
       openMin: entry.startMin ?? OPEN_MIN,
       closeMin: entry.endMin ?? CLOSE_MIN,
     };
-  }
+  }, [schedule]);
 
   /** True if the barber has at least one available date in the booking window. */
   function barberHasAnySchedule(bId: string): boolean {
@@ -208,7 +222,9 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
   useEffect(() => {
     if (!barberId) return;
     let active = true;
-    setLoadingSlots(true);
+    queueMicrotask(() => {
+      if (active) setLoadingSlots(true);
+    });
     fetchDayAppointments(barberId, date)
       .then((busy) => { if (active) setDayBusy(busy); })
       .catch(() => { if (active) setDayBusy([]); })
@@ -230,7 +246,7 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
       list.push({ min: m, isPassed, isFull });
     }
     return list;
-  }, [date, today, nowMin, dayBusy, barberId, schedule]);
+  }, [date, today, nowMin, dayBusy, barberId, getBarberHours]);
 
   const morningSlots = useMemo(() => allSlots.filter((s) => s.min < 720), [allSlots]);
   const afternoonSlots = useMemo(() => allSlots.filter((s) => s.min >= 720), [allSlots]);
@@ -272,8 +288,21 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
         paymentProofUrl: proofUrl,
         notes: notes || undefined,
       });
-      if (res.ok) setDone({ id: res.id });
-      else setError(res.error);
+      if (res.ok) {
+        setDone({ id: res.id });
+      } else {
+        if (res.code === "SLOT_TAKEN") {
+          const taken = startMin!;
+          setStartMin(null);
+          setSlotTakenAlert({ slotMin: taken, date });
+          setStep(2);
+          fetchDayAppointments(barberId, date)
+            .then((busy) => setDayBusy(busy))
+            .catch(() => {});
+        } else {
+          setError(res.error);
+        }
+      }
     });
   }
 
@@ -347,11 +376,6 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
     );
   }
 
-  const canNext =
-    (step === 1 && !!barberId) ||
-    (step === 2 && startMin !== null) ||
-    (step === 3 && !!name.trim() && !!phone.trim() && !!proofUrl);
-
   return (
     <div className="rounded-lg border border-ink/10 bg-bg-secondary p-6 shadow-[var(--shadow-card)] md:p-10">
       {/* Step indicator */}
@@ -359,13 +383,12 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
         {["Barber", "Date & Time", "Details"].map((label, i) => (
           <li key={label} className="flex items-center gap-2.5">
             <span
-              className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-colors ${
-                step > i + 1
-                  ? "bg-accent text-dark"
-                  : step === i + 1
+              className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-colors ${step > i + 1
+                ? "bg-accent text-dark"
+                : step === i + 1
                   ? "bg-dark text-bg"
                   : "border border-ink/20 bg-bg text-ink-soft"
-              }`}
+                }`}
             >
               {step > i + 1 ? "✓" : i + 1}
             </span>
@@ -397,11 +420,10 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
                   key={b.id}
                   type="button"
                   onClick={() => setBarberId(b.id)}
-                  className={`group flex flex-col items-center rounded-2xl border p-5 text-center transition-all duration-150 active:scale-[0.98] ${
-                    isSelected
-                      ? "border-accent bg-bg ring-2 ring-accent shadow-[var(--shadow-card)]"
-                      : "border-ink/10 bg-bg hover:border-accent hover:shadow-md"
-                  }`}
+                  className={`group flex flex-col items-center rounded-2xl border p-5 text-center transition-all duration-150 active:scale-[0.98] ${isSelected
+                    ? "border-accent bg-bg ring-2 ring-accent shadow-[var(--shadow-card)]"
+                    : "border-ink/10 bg-bg hover:border-accent hover:shadow-md"
+                    }`}
                 >
                   <div className={`relative h-24 w-24 overflow-hidden rounded-full border-2 bg-dark shadow-sm transition-transform group-hover:scale-105 ${isSelected ? "border-accent" : "border-accent/40"}`}>
                     <Image src={photoSrc} alt={b.name} fill sizes="96px" className="object-cover" />
@@ -418,6 +440,31 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
       {/* ── STEP 2: Date & Time ──────────────────────────────────────────── */}
       {step === 2 && (
         <div className="rounded-3xl border border-ink/10 bg-bg p-4 sm:p-8 shadow-sm">
+          {/* Race condition alert: Slot taken while customer was reviewing details */}
+          {slotTakenAlert && (
+            <div className="mb-6 flex items-start gap-3.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-amber-950 shadow-sm animate-in fade-in duration-200">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-900 mt-0.5">
+                <AlertCircle className="h-5 w-5" />
+              </div>
+              <div className="flex-1 text-sm">
+                <p className="font-bold text-amber-950">
+                  Slot Just Booked by Another Client
+                </p>
+                <p className="mt-0.5 text-xs sm:text-sm text-amber-900/80 leading-relaxed">
+                  The <span className="font-bold underline">{formatTime(slotTakenAlert.slotMin)}</span> chair was reserved right before checkout.
+                  <span className="font-semibold text-amber-950"> Your details and payment receipt are securely saved!</span> Please choose another slot below to finish your booking.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSlotTakenAlert(null)}
+                className="text-amber-900/60 hover:text-amber-950 text-xs font-bold p-1 transition-colors"
+                aria-label="Dismiss alert"
+              >
+                ✕
+              </button>
+            </div>
+          )}
           {/* Selected barber recap */}
           <div className="mb-5 flex items-center gap-3 rounded-xl bg-bg-secondary px-4 py-2.5 text-sm">
             <div className="relative h-8 w-8 overflow-hidden rounded-full border border-accent/40 bg-dark flex-shrink-0">
@@ -465,13 +512,12 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
                   type="button"
                   disabled={!available || isPast}
                   onClick={() => pickDate(dtStr)}
-                  className={`flex h-16 flex-col items-center justify-center rounded-xl px-0.5 transition-all active:scale-[0.96] ${
-                    isSelected
-                      ? "bg-accent text-dark"
-                      : !available || isPast
+                  className={`flex h-16 flex-col items-center justify-center rounded-xl px-0.5 transition-all active:scale-[0.96] ${isSelected
+                    ? "bg-accent text-dark"
+                    : !available || isPast
                       ? "opacity-30 cursor-not-allowed text-ink"
                       : "text-ink hover:bg-bg-secondary/70"
-                  }`}
+                    }`}
                 >
                   <span className={`text-[9px] font-semibold uppercase tracking-wider ${isSelected ? "text-dark/80" : "text-ink-soft"}`}>
                     {meta.abbr}
@@ -496,24 +542,53 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
             )}
           </p>
 
-          {/* AM / PM toggle */}
+          {/* AM / PM toggle + Status Legend & Live Refresh */}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 pt-5">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">
-              {period === "AM" ? "Morning" : "Afternoon"}
-            </span>
             <div className="inline-flex rounded-full border border-ink/10 bg-bg-secondary/60 p-1">
               {(["AM", "PM"] as const).map((p) => (
-                <button key={p} type="button" onClick={() => setPeriod(p)}
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setPeriod(p)}
                   className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
-                    period === p ? "bg-bg text-ink shadow-sm border border-ink/10 font-bold" : "text-ink-soft hover:text-ink"
-                  }`}>
+                    period === p
+                      ? "bg-bg text-ink shadow-sm border border-ink/10 font-bold"
+                      : "text-ink-soft hover:text-ink"
+                  }`}
+                >
                   <span>{p === "AM" ? "☼ AM" : "☾ PM"}</span>
                 </button>
               ))}
             </div>
+
+            {/* Legend & Refresh */}
+            <div className="flex items-center gap-3 text-[11px] text-ink-soft">
+              <span className="flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full border border-ink/30 bg-bg" />
+                Available
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-red-500/70" />
+                Taken
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-ink/20" />
+                Passed
+              </span>
+              <button
+                type="button"
+                onClick={refreshSlots}
+                disabled={loadingSlots}
+                title="Refresh availability"
+                className="ml-1 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-ink-soft hover:bg-bg-secondary hover:text-ink transition-colors disabled:opacity-50"
+              >
+                <RotateCw className={`h-3 w-3 ${loadingSlots ? "animate-spin" : ""}`} />
+                <span className="hidden sm:inline">Refresh</span>
+              </button>
+            </div>
           </div>
 
-          {/* Slot grid — tighter height */}
+          {/* Slot grid — with best UI/UX for Taken, Passed, and Available */}
           {loadingSlots ? (
             <div className="mt-5 flex items-center justify-center py-10 text-sm text-ink-soft">
               <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-accent border-t-transparent inline-block" />
@@ -530,16 +605,39 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
                   const isSelected = startMin === min;
                   const disabled = isPassed || isFull;
                   return (
-                    <button key={min} type="button" disabled={disabled} onClick={() => setStartMin(min)}
-                      className={`flex h-11 items-center justify-center rounded-xl text-sm font-medium transition-all tabular-nums ${
+                    <button
+                      key={min}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => {
+                        setStartMin(min);
+                        setSlotTakenAlert(null);
+                      }}
+                      title={isFull ? "This slot is already booked" : isPassed ? "This time has passed" : undefined}
+                      className={`relative flex h-12 flex-col items-center justify-center rounded-xl transition-all tabular-nums ${
                         isSelected
-                          ? "border-2 border-accent bg-accent font-bold text-dark shadow-md"
-                          : disabled
-                          ? "cursor-not-allowed border-2 border-dashed border-ink/20 bg-bg-secondary/20 text-ink/35 line-through"
-                          : "border-2 border-ink/15 bg-bg text-ink hover:border-accent hover:text-accent active:scale-[0.96]"
-                      }`}>
-                      {isSelected && <span className="mr-1 text-xs font-black">✓</span>}
-                      {formatTime(min)}
+                          ? "border-2 border-accent bg-accent font-bold text-dark shadow-md scale-[1.01]"
+                          : isFull
+                          ? "cursor-not-allowed border border-dashed border-red-500/30 bg-red-500/[0.04] text-red-950/40"
+                          : isPassed
+                          ? "cursor-not-allowed border border-ink/10 bg-bg-secondary/20 text-ink/30"
+                          : "border-2 border-ink/15 bg-bg text-ink hover:border-accent hover:text-accent hover:bg-accent/5 active:scale-[0.96]"
+                      }`}
+                    >
+                      <span className={`text-xs sm:text-sm ${isFull || isPassed ? "line-through text-xs font-normal" : "font-semibold"}`}>
+                        {isSelected && <span className="mr-1 text-xs font-black">✓</span>}
+                        {formatTime(min)}
+                      </span>
+                      {isFull && (
+                        <span className="text-[9px] font-bold uppercase tracking-wider text-red-600/80 -mt-0.5">
+                          Taken
+                        </span>
+                      )}
+                      {isPassed && (
+                        <span className="text-[9px] font-medium uppercase tracking-wider text-ink/35 -mt-0.5">
+                          Passed
+                        </span>
+                      )}
                     </button>
                   );
                 })
@@ -629,9 +727,8 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
                 const isSelected = paymentMethod === p.id;
                 return (
                   <button key={p.id} type="button" onClick={() => setPaymentMethod(p.id)}
-                    className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition-all ${
-                      isSelected ? "border-accent bg-bg ring-2 ring-accent/30 shadow-sm" : "border-ink/15 bg-bg/50 hover:border-ink/30 text-ink-soft hover:text-ink"
-                    }`}>
+                    className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition-all ${isSelected ? "border-accent bg-bg ring-2 ring-accent/30 shadow-sm" : "border-ink/15 bg-bg/50 hover:border-ink/30 text-ink-soft hover:text-ink"
+                      }`}>
                     <div className="flex items-center justify-between w-full">
                       <span className={`text-xs font-bold ${isSelected ? "text-ink" : "text-ink-soft"}`}>{p.label}</span>
                       <span className={`flex h-3.5 w-3.5 items-center justify-center rounded-full border ${isSelected ? "border-accent bg-accent" : "border-ink/25"}`}>

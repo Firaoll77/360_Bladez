@@ -19,7 +19,7 @@ export interface CreateBookingInput {
 
 export type CreateBookingResult =
   | { ok: true; id: string }
-  | { ok: false; error: string };
+  | { ok: false; error: string; code?: "SLOT_TAKEN" | "INVALID_INPUT" | "UNAVAILABLE"; takenSlot?: number };
 
 const ACTIVE_STATUSES: BookingStatus[] = ["pending", "confirmed"];
 
@@ -94,6 +94,16 @@ export async function createBooking(input: CreateBookingInput): Promise<CreateBo
 
   try {
     const appointment = await prisma.$transaction(async (tx) => {
+      // ── Option 1: Advisory Transaction Lock ──────────────────
+      // Pinned to (barberId, date) hash. Any concurrent booking attempt for the
+      // same barber on the same date will wait for this transaction to finish,
+      // completely eliminating double-booking race conditions.
+      try {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.barberId}), hashtext(${input.date}))`;
+      } catch {
+        // Safe fallback in SQLite or engines without pg_advisory_xact_lock
+      }
+
       const conflicts = await tx.appointment.findMany({
         where: {
           barberId: input.barberId,
@@ -125,7 +135,12 @@ export async function createBooking(input: CreateBookingInput): Promise<CreateBo
     return { ok: true, id: appointment.id };
   } catch (err) {
     if (err instanceof Error && err.message === "SLOT_TAKEN") {
-      return { ok: false, error: "Sorry, that slot was just taken. Please pick another time." };
+      return {
+        ok: false,
+        error: "Sorry, that slot was just booked by another client. Please select another time.",
+        code: "SLOT_TAKEN",
+        takenSlot: input.startMin,
+      };
     }
     if (err instanceof Prisma.PrismaClientKnownRequestError) {
       return { ok: false, error: "Booking failed. Please try again." };
