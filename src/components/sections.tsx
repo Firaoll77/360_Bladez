@@ -12,6 +12,7 @@ import {
   Mail,
 } from "lucide-react";
 import { formatEthDate, gregorianToEth } from "@/lib/ethiopian";
+import { DEFAULT_SHOP_SETTINGS, type ShopSettingsData } from "@/lib/settings";
 
 function subscribeTimer(callback: () => void) {
   const timer = setInterval(callback, 30000);
@@ -75,7 +76,11 @@ const SCHEDULE: ScheduleDay[] = [
 
 const DAYS_ORDER = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-export function HoursSection() {
+export function HoursSection({
+  settings = DEFAULT_SHOP_SETTINGS,
+}: {
+  settings?: ShopSettingsData;
+} = {}) {
   const snapshot = useSyncExternalStore(subscribeTimer, getTimeSnapshot, getServerTimeSnapshot);
   const [datePart] = snapshot.split("_");
 
@@ -86,7 +91,6 @@ export function HoursSection() {
   // Addis Ababa time calculation
   const currentDayIndex = new Date(`${datePart}T12:00:00Z`).getUTCDay();
   const currentDayName = DAYS_ORDER[currentDayIndex];
-  const todayRow = SCHEDULE.find((s) => s.day === currentDayName);
 
   return (
     <>
@@ -100,13 +104,13 @@ export function HoursSection() {
             name: "360° Bladez Barbershop",
             address: {
               "@type": "PostalAddress",
-              streetAddress: "Bole Road, Next to Friendship City Center, 2nd Floor, Suite 204",
+              streetAddress: `${settings.addressStreet}, ${settings.addressSuite}`,
               addressLocality: "Addis Ababa",
               postalCode: "1000",
               addressCountry: "Ethiopia",
             },
-            telephone: "+251911360360",
-            email: "contact@360bladez.com",
+            telephone: settings.phone.replace(/\s+/g, ""),
+            email: settings.email,
             hasMap: "https://www.google.com/maps/search/?api=1&query=Friendship+Business+Center+Bole+Road+Addis+Ababa",
             openingHoursSpecification: [
               {
@@ -203,8 +207,8 @@ export function HoursSection() {
                     </span>
                     <address className="not-italic text-sm">
                       <span className="block font-semibold text-ink">360° Bladez Barbershop</span>
-                      <span className="block text-ink-soft">Bole Road, Next to Friendship City Center</span>
-                      <span className="block text-ink-soft">2nd Floor, Suite 204 · Addis Ababa</span>
+                      <span className="block text-ink-soft">{settings.addressStreet}</span>
+                      <span className="block text-ink-soft">{settings.addressSuite} · {settings.addressCity}</span>
                     </address>
                   </li>
 
@@ -215,9 +219,9 @@ export function HoursSection() {
                     </span>
                     <a
                       className="text-sm font-semibold text-ink hover:text-accent transition-colors"
-                      href="tel:+251911360360"
+                      href={`tel:${settings.phone.replace(/\s+/g, "")}`}
                     >
-                      +251 911 360 360
+                      {settings.phone}
                     </a>
                   </li>
 
@@ -228,9 +232,9 @@ export function HoursSection() {
                     </span>
                     <a
                       className="text-sm font-semibold text-ink hover:text-accent transition-colors"
-                      href="mailto:contact@360bladez.com"
+                      href={`mailto:${settings.email}`}
                     >
-                      contact@360bladez.com
+                      {settings.email}
                     </a>
                   </li>
                 </ul>
@@ -250,7 +254,7 @@ export function HoursSection() {
                   {/* Call Studio */}
                   <a
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-ink/20 bg-transparent px-4 py-3 font-display text-base uppercase tracking-wider font-semibold text-ink transition-all duration-200 hover:border-ink active:scale-[0.98]"
-                    href="tel:+251911360360"
+                    href={`tel:${settings.phone.replace(/\s+/g, "")}`}
                   >
                     <span>Call Studio</span>
                   </a>

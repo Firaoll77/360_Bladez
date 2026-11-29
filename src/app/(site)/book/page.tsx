@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import type { Barber, Service } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { todayEat, addDays, minutesNowEat } from "@/lib/time";
+import { fetchShopSettings } from "@/lib/actions";
+import { DEFAULT_SHOP_SETTINGS, type ShopSettingsData } from "@/lib/settings";
 import { BookingWizard } from "@/components/booking-wizard";
 
 export const dynamic = "force-dynamic";
@@ -59,16 +61,19 @@ const DEFAULT_BARBERS: Barber[] = [
 export default async function BookPage() {
   let services: Service[] = DEFAULT_SERVICES;
   let barbers: Barber[] = DEFAULT_BARBERS;
+  let settings: ShopSettingsData = DEFAULT_SHOP_SETTINGS;
 
   try {
-    const [dbServices, dbBarbers] = await Promise.all([
+    const [dbSettings, dbServices, dbBarbers] = await Promise.all([
+      fetchShopSettings(),
       prisma.service.findMany({ where: { active: true }, orderBy: { priceETB: "asc" } }),
       prisma.barber.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     ]);
+    if (dbSettings) settings = dbSettings;
     if (dbServices.length > 0) services = dbServices;
     if (dbBarbers.length > 0) barbers = dbBarbers;
   } catch (error) {
-    console.warn("Database connection unavailable, falling back to default services/barbers:", error);
+    console.warn("Database connection unavailable, falling back to defaults:", error);
   }
 
   const today = todayEat();
@@ -90,6 +95,7 @@ export default async function BookPage() {
             today={today}
             nowMin={nowMin}
             maxDate={maxDate}
+            settings={settings}
           />
         </div>
       </div>

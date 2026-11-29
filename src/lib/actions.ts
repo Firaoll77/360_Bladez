@@ -11,6 +11,7 @@ import {
   type CreateBookingInput,
 } from "./bookings";
 import type { BusyInterval } from "./slots";
+import { DEFAULT_SHOP_SETTINGS, type ShopSettingsData } from "./settings";
 
 export async function fetchServices() {
   return prisma.service.findMany({ where: { active: true }, orderBy: { priceETB: "asc" } });
@@ -538,4 +539,77 @@ export async function fetchUnsscheduledBarbers(fromDate: string): Promise<string
 
   const scheduledIds = new Set(scheduled.map((s) => s.barberId));
   return allBarbers.filter((b) => !scheduledIds.has(b.id)).map((b) => b.id);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Shop & Payment Configuration Settings
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type { ShopSettingsData };
+
+export async function fetchShopSettings(): Promise<ShopSettingsData> {
+  try {
+    const s = await prisma.shopSettings.findUnique({ where: { id: "default" } });
+    if (!s) return DEFAULT_SHOP_SETTINGS;
+    return {
+      depositETB: s.depositETB,
+      telebirrNumber: s.telebirrNumber,
+      telebirrName: s.telebirrName,
+      bankName: s.bankName ?? DEFAULT_SHOP_SETTINGS.bankName,
+      cbeAccount: s.cbeAccount,
+      cbeName: s.cbeName,
+      phone: s.phone,
+      email: s.email,
+      addressStreet: s.addressStreet,
+      addressSuite: s.addressSuite,
+      addressCity: s.addressCity,
+    };
+  } catch {
+    return DEFAULT_SHOP_SETTINGS;
+  }
+}
+
+export async function updateShopSettings(data: Partial<ShopSettingsData>) {
+  if (!(await isAdmin())) return { ok: false as const, error: "Unauthorized." };
+
+  try {
+    await prisma.shopSettings.upsert({
+      where: { id: "default" },
+      update: {
+        ...(data.depositETB !== undefined && { depositETB: Number(data.depositETB) }),
+        ...(data.telebirrNumber !== undefined && { telebirrNumber: data.telebirrNumber.trim() }),
+        ...(data.telebirrName !== undefined && { telebirrName: data.telebirrName.trim() }),
+        ...(data.bankName !== undefined && { bankName: data.bankName.trim() }),
+        ...(data.cbeAccount !== undefined && { cbeAccount: data.cbeAccount.trim() }),
+        ...(data.cbeName !== undefined && { cbeName: data.cbeName.trim() }),
+        ...(data.phone !== undefined && { phone: data.phone.trim() }),
+        ...(data.email !== undefined && { email: data.email.trim() }),
+        ...(data.addressStreet !== undefined && { addressStreet: data.addressStreet.trim() }),
+        ...(data.addressSuite !== undefined && { addressSuite: data.addressSuite.trim() }),
+        ...(data.addressCity !== undefined && { addressCity: data.addressCity.trim() }),
+      },
+      create: {
+        id: "default",
+        depositETB: Number(data.depositETB ?? DEFAULT_SHOP_SETTINGS.depositETB),
+        telebirrNumber: data.telebirrNumber?.trim() ?? DEFAULT_SHOP_SETTINGS.telebirrNumber,
+        telebirrName: data.telebirrName?.trim() ?? DEFAULT_SHOP_SETTINGS.telebirrName,
+        bankName: data.bankName?.trim() ?? DEFAULT_SHOP_SETTINGS.bankName,
+        cbeAccount: data.cbeAccount?.trim() ?? DEFAULT_SHOP_SETTINGS.cbeAccount,
+        cbeName: data.cbeName?.trim() ?? DEFAULT_SHOP_SETTINGS.cbeName,
+        phone: data.phone?.trim() ?? DEFAULT_SHOP_SETTINGS.phone,
+        email: data.email?.trim() ?? DEFAULT_SHOP_SETTINGS.email,
+        addressStreet: data.addressStreet?.trim() ?? DEFAULT_SHOP_SETTINGS.addressStreet,
+        addressSuite: data.addressSuite?.trim() ?? DEFAULT_SHOP_SETTINGS.addressSuite,
+        addressCity: data.addressCity?.trim() ?? DEFAULT_SHOP_SETTINGS.addressCity,
+      },
+    });
+
+    revalidatePath("/b360-mgmt");
+    revalidatePath("/book");
+    revalidatePath("/");
+    return { ok: true as const };
+  } catch (err) {
+    console.error("Failed to update shop settings:", err);
+    return { ok: false as const, error: "Failed to save settings." };
+  }
 }

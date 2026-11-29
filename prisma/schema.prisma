@@ -66,3 +66,19 @@ model Appointment {
   @@index([barberId, date])
   @@index([customerPhone])
 }
+
+model ShopSettings {
+  id             String   @id @default("default")
+  depositETB     Float    @default(400)
+  telebirrNumber String   @default("+251 911 360 360")
+  telebirrName   String   @default("360° Bladez")
+  bankName       String   @default("Commercial Bank of Ethiopia (CBE)")
+  cbeAccount     String   @default("1000 4829 3602")
+  cbeName        String   @default("360° Bladez Barbershop")
+  phone          String   @default("+251 911 360 360")
+  email          String   @default("contact@360bladez.com")
+  addressStreet  String   @default("Bole Road, Next to Friendship City Center")
+  addressSuite   String   @default("2nd Floor, Suite 204")
+  addressCity    String   @default("Addis Ababa, Ethiopia")
+  updatedAt      DateTime @updatedAt
+}

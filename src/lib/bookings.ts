@@ -116,6 +116,16 @@ export async function createBooking(input: CreateBookingInput): Promise<CreateBo
       if (conflicts.some((c) => intervalsOverlap(candidate, c))) {
         throw new Error("SLOT_TAKEN");
       }
+
+      // Fetch dynamic prepayment deposit amount from settings
+      let depositAmount = 400;
+      try {
+        const settings = await tx.shopSettings.findUnique({ where: { id: "default" } });
+        if (settings?.depositETB) depositAmount = settings.depositETB;
+      } catch {
+        // Fallback to default 400 ETB
+      }
+
       return tx.appointment.create({
         data: {
           customerName: name,
@@ -127,7 +137,7 @@ export async function createBooking(input: CreateBookingInput): Promise<CreateBo
           endMin,
           paymentMethod: input.paymentMethod ?? null,
           paymentProofUrl: input.paymentProofUrl ?? null,
-          amountETB: service.priceETB,
+          amountETB: depositAmount,
           notes: input.notes?.slice(0, 500) ?? null,
         },
       });

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { isAdmin, fetchAllAppointments, fetchAllBarbersAdmin } from "@/lib/actions";
+import { isAdmin, fetchAllAppointments, fetchAllBarbersAdmin, fetchShopSettings } from "@/lib/actions";
 import { AdminLogin } from "@/components/admin-login";
 import { AdminDashboard } from "@/components/admin-dashboard";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Management — 360_Bladez",
+  title: "Management — 360°_Bladez",
   robots: {
     index: false,
     follow: false,
@@ -31,14 +31,19 @@ export default async function ManagementPage() {
     );
   }
 
-  const [appointments, barbers] = await Promise.all([
+  const [appointments, barbers, settings] = await Promise.all([
     fetchAllAppointments(),
     fetchAllBarbersAdmin(),
+    fetchShopSettings(),
   ]);
 
   return (
     <div className="min-h-screen bg-bg pt-16">
-      <AdminDashboard appointments={appointments} barbers={barbers} />
+      <AdminDashboard
+        appointments={appointments}
+        barbers={barbers}
+        initialSettings={settings}
+      />
     </div>
   );
 }

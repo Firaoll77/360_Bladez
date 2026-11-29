@@ -10,6 +10,7 @@ import {
   submitBooking,
   type BarberScheduleEntry,
 } from "@/lib/actions";
+import { DEFAULT_SHOP_SETTINGS, type ShopSettingsData } from "@/lib/settings";
 import {
   OPEN_MIN,
   CLOSE_MIN,
@@ -35,11 +36,19 @@ interface Props {
   today: string;
   nowMin: number;
   maxDate: string;
+  settings?: ShopSettingsData;
 }
 
 type Step = 1 | 2 | 3;
 
-export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Props) {
+export function BookingWizard({
+  services,
+  barbers,
+  today,
+  nowMin,
+  maxDate,
+  settings = DEFAULT_SHOP_SETTINGS,
+}: Props) {
   const [step, setStep] = useState<Step>(1);
 
   // Step 1 — barber
@@ -298,7 +307,7 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
           setStep(2);
           fetchDayAppointments(barberId, date)
             .then((busy) => setDayBusy(busy))
-            .catch(() => {});
+            .catch(() => { });
         } else {
           setError(res.error);
         }
@@ -354,11 +363,13 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
           )}
           <div className="flex justify-between border-b border-ink/10 pb-2">
             <span className="text-ink-soft">Deposit paid:</span>
-            <span className="font-semibold text-emerald-600 tabular-nums">400 ETB ({paymentMethod === "telebirr" ? "Telebirr" : "CBE"})</span>
+            <span className="font-semibold text-emerald-600 tabular-nums">{settings.depositETB} ETB ({paymentMethod === "telebirr" ? "Telebirr" : (settings.bankName || "Bank Transfer")})</span>
           </div>
           <div className="flex justify-between">
             <span className="text-ink-soft">Balance due at shop:</span>
-            <span className="font-semibold text-accent tabular-nums">400 ETB</span>
+            <span className="font-semibold text-accent tabular-nums">
+              {Math.max(0, (service?.priceETB ?? 800) - settings.depositETB)} ETB
+            </span>
           </div>
         </div>
 
@@ -550,11 +561,10 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
                   key={p}
                   type="button"
                   onClick={() => setPeriod(p)}
-                  className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
-                    period === p
-                      ? "bg-bg text-ink shadow-sm border border-ink/10 font-bold"
-                      : "text-ink-soft hover:text-ink"
-                  }`}
+                  className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${period === p
+                    ? "bg-bg text-ink shadow-sm border border-ink/10 font-bold"
+                    : "text-ink-soft hover:text-ink"
+                    }`}
                 >
                   <span>{p === "AM" ? "☼ AM" : "☾ PM"}</span>
                 </button>
@@ -614,15 +624,14 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
                         setSlotTakenAlert(null);
                       }}
                       title={isFull ? "This slot is already booked" : isPassed ? "This time has passed" : undefined}
-                      className={`relative flex h-12 flex-col items-center justify-center rounded-xl transition-all tabular-nums ${
-                        isSelected
-                          ? "border-2 border-accent bg-accent font-bold text-dark shadow-md scale-[1.01]"
-                          : isFull
+                      className={`relative flex h-12 flex-col items-center justify-center rounded-xl transition-all tabular-nums ${isSelected
+                        ? "border-2 border-accent bg-accent font-bold text-dark shadow-md scale-[1.01]"
+                        : isFull
                           ? "cursor-not-allowed border border-dashed border-red-500/30 bg-red-500/[0.04] text-red-950/40"
                           : isPassed
-                          ? "cursor-not-allowed border border-ink/10 bg-bg-secondary/20 text-ink/30"
-                          : "border-2 border-ink/15 bg-bg text-ink hover:border-accent hover:text-accent hover:bg-accent/5 active:scale-[0.96]"
-                      }`}
+                            ? "cursor-not-allowed border border-ink/10 bg-bg-secondary/20 text-ink/30"
+                            : "border-2 border-ink/15 bg-bg text-ink hover:border-accent hover:text-accent hover:bg-accent/5 active:scale-[0.96]"
+                        }`}
                     >
                       <span className={`text-xs sm:text-sm ${isFull || isPassed ? "line-through text-xs font-normal" : "font-semibold"}`}>
                         {isSelected && <span className="mr-1 text-xs font-black">✓</span>}
@@ -685,17 +694,19 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
               </div>
               <div className="text-right">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-accent block">Prepayment Deposit</span>
-                <p className="font-display text-3xl font-bold text-accent tabular-nums">400 ETB</p>
+                <p className="font-display text-3xl font-bold text-accent tabular-nums">{settings.depositETB} ETB</p>
               </div>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
               <div className="rounded-xl bg-bg-secondary/70 p-3">
-                <span className="text-ink-soft block text-[11px] font-medium">Due now:</span>
-                <span className="font-bold text-ink font-display text-lg tabular-nums">400 ETB</span>
+                <span className="text-ink-soft block text-[11px] font-medium">Due now (Deposit):</span>
+                <span className="font-bold text-ink font-display text-lg tabular-nums">{settings.depositETB} ETB</span>
               </div>
               <div className="rounded-xl bg-bg-secondary/70 p-3">
                 <span className="text-ink-soft block text-[11px] font-medium">Due in person:</span>
-                <span className="font-bold text-ink font-display text-lg tabular-nums">400 ETB</span>
+                <span className="font-bold text-ink font-display text-lg tabular-nums">
+                  {Math.max(0, (service?.priceETB ?? 800) - settings.depositETB)} ETB
+                </span>
               </div>
             </div>
           </div>
@@ -722,7 +733,7 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
             <div className="mt-2 grid grid-cols-2 gap-3">
               {[
                 { id: "telebirr", label: "Telebirr", desc: "Mobile deposit" },
-                { id: "cbe", label: "CBE Birr", desc: "Commercial Bank of Ethiopia" },
+                { id: "cbe", label: settings.bankName || "Bank Transfer", desc: "Bank account transfer" },
               ].map((p) => {
                 const isSelected = paymentMethod === p.id;
                 return (
@@ -750,19 +761,19 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
                 {proofUrl && <span className="text-xs font-bold text-emerald-600">✓ Attached</span>}
               </div>
               <p className="mt-1 text-xs text-ink-soft leading-relaxed">
-                Send <strong className="text-ink">400 ETB</strong> to our{" "}
-                <strong className="text-ink">{paymentMethod === "telebirr" ? "Telebirr" : "CBE"}</strong> account then upload your receipt:
+                Send <strong className="text-ink">{settings.depositETB} ETB</strong> to our{" "}
+                <strong className="text-ink">{paymentMethod === "telebirr" ? "Telebirr" : (settings.bankName || "Bank")}</strong> account then upload your receipt:
               </p>
               <div className="mt-2.5 rounded-lg bg-bg-secondary p-3 text-xs border border-ink/10">
                 {paymentMethod === "telebirr" ? (
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-ink-soft block">Telebirr</span>
-                    <p className="font-mono font-bold text-sm text-ink mt-0.5">+251 911 360 360 · 360 Bladez</p>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-ink-soft block">Telebirr Account</span>
+                    <p className="font-mono font-bold text-sm text-ink mt-0.5">{settings.telebirrNumber} · {settings.telebirrName}</p>
                   </div>
                 ) : (
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-ink-soft block">CBE</span>
-                    <p className="font-mono font-bold text-sm text-ink mt-0.5">1000 4829 3602 · 360 Bladez Barbershop</p>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-ink-soft block">{settings.bankName || "Bank"} Account</span>
+                    <p className="font-mono font-bold text-sm text-ink mt-0.5">{settings.cbeAccount} · {settings.cbeName}</p>
                   </div>
                 )}
               </div>
@@ -856,7 +867,7 @@ export function BookingWizard({ services, barbers, today, nowMin, maxDate }: Pro
             <button type="button" onClick={submit}
               disabled={pending || !name.trim() || !phone.trim() || !proofUrl || uploading}
               className="rounded-xl bg-accent px-8 py-3 font-display text-base tracking-wider uppercase font-semibold text-dark shadow-sm hover:opacity-90 active:scale-[0.96] disabled:opacity-40 transition-all">
-              {pending ? "Booking…" : uploading ? "Uploading…" : !proofUrl ? "Upload Receipt to Confirm" : "Confirm Booking (400 ETB)"}
+              {pending ? "Booking…" : uploading ? "Uploading…" : !proofUrl ? "Upload Receipt to Confirm" : `Confirm Booking (${settings.depositETB} ETB)`}
             </button>
           )}
         </div>

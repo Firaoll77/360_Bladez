@@ -15,8 +15,10 @@ import {
   setBarberDaySchedule,
   deleteBarberDaySchedule,
   copyBarberScheduleWeek,
+  updateShopSettings,
   type BarberScheduleEntry,
 } from "@/lib/actions";
+import { DEFAULT_SHOP_SETTINGS, type ShopSettingsData } from "@/lib/settings";
 import { formatTime, todayEat, addDays, OPEN_MIN, CLOSE_MIN } from "@/lib/time";
 import { formatEthDate, gregorianToEth } from "@/lib/ethiopian";
 import {
@@ -35,6 +37,11 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Settings,
+  Building2,
+  CreditCard,
+  Save,
+  MapPin,
 } from "lucide-react";
 
 export type BarberWithStats = Barber & {
@@ -48,11 +55,18 @@ const STATUSES = ["pending", "confirmed", "completed", "cancelled"] as const;
 export function AdminDashboard({
   appointments,
   barbers,
+  initialSettings = DEFAULT_SHOP_SETTINGS,
 }: {
   appointments: Appt[];
   barbers: BarberWithStats[];
+  initialSettings?: ShopSettingsData;
 }) {
-  const [activeMenu, setActiveMenu] = useState<"appointments" | "barbers">("appointments");
+  const [activeMenu, setActiveMenu] = useState<"appointments" | "barbers" | "settings">("appointments");
+  const [settingsState, setSettingsState] = useState<ShopSettingsData>(() => ({
+    ...DEFAULT_SHOP_SETTINGS,
+    ...(initialSettings || {}),
+  }));
+  const [savingSettings, setSavingSettings] = useState(false);
   const [pending, startTransition] = useTransition();
   const [filter, setFilter] = useState<string>("upcoming");
   const [search, setSearch] = useState<string>("");
@@ -198,6 +212,24 @@ export function AdminDashboard({
     });
   }
 
+  async function handleSaveSettings() {
+    setSavingSettings(true);
+    setFeedback(null);
+    try {
+      const res = await updateShopSettings(settingsState);
+      if (res.ok) {
+        setFeedback({ type: "success", text: "Shop & payment settings saved successfully!" });
+        router.refresh();
+      } else {
+        setFeedback({ type: "error", text: res.error || "Failed to save settings." });
+      }
+    } catch {
+      setFeedback({ type: "error", text: "Network error saving settings." });
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
   function handleOpenAdd() {
     setEditingBarber(null);
     setIsModalOpen(true);
@@ -271,30 +303,34 @@ export function AdminDashboard({
             <button
               type="button"
               onClick={() => { setActiveMenu("appointments"); setFeedback(null); }}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                activeMenu === "appointments" ? "bg-dark text-bg shadow-sm" : "text-ink-soft hover:bg-ink/5 hover:text-ink"
-              }`}
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${activeMenu === "appointments" ? "bg-dark text-bg shadow-sm" : "text-ink-soft hover:bg-ink/5 hover:text-ink"
+                }`}
             >
               <span>Appointments</span>
-              <span className={`rounded-full px-1.5 text-[10px] font-bold ${
-                activeMenu === "appointments" ? "bg-accent text-dark" : pendingCount > 0 ? "bg-amber-500/20 text-amber-600 font-bold" : "bg-ink/10 text-ink"
-              }`}>
+              <span className={`rounded-full px-1.5 text-[10px] font-bold ${activeMenu === "appointments" ? "bg-accent text-dark" : pendingCount > 0 ? "bg-amber-500/20 text-amber-600 font-bold" : "bg-ink/10 text-ink"
+                }`}>
                 {pendingCount > 0 ? `${pendingCount} new` : appointments.length}
               </span>
             </button>
             <button
               type="button"
               onClick={() => { setActiveMenu("barbers"); setFeedback(null); }}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                activeMenu === "barbers" ? "bg-dark text-bg shadow-sm" : "text-ink-soft hover:bg-ink/5 hover:text-ink"
-              }`}
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${activeMenu === "barbers" ? "bg-dark text-bg shadow-sm" : "text-ink-soft hover:bg-ink/5 hover:text-ink"
+                }`}
             >
               <span>Barbers</span>
-              <span className={`rounded-full px-1.5 text-[10px] font-bold ${
-                activeMenu === "barbers" ? "bg-accent text-dark" : "bg-ink/10 text-ink"
-              }`}>
+              <span className={`rounded-full px-1.5 text-[10px] font-bold ${activeMenu === "barbers" ? "bg-accent text-dark" : "bg-ink/10 text-ink"
+                }`}>
                 {barbers.length}
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setActiveMenu("settings"); setFeedback(null); }}
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${activeMenu === "settings" ? "bg-dark text-bg shadow-sm" : "text-ink-soft hover:bg-ink/5 hover:text-ink"
+                }`}
+            >
+              <span>Settings</span>
             </button>
           </div>
           <button
@@ -309,9 +345,8 @@ export function AdminDashboard({
         <div className="hidden md:block">
           {/* Brand header */}
           <div
-            className={`flex items-center pb-5 border-b border-ink/10 ${
-              sidebarCollapsed ? "justify-center flex-col gap-2" : "justify-between gap-3"
-            }`}
+            className={`flex items-center pb-5 border-b border-ink/10 ${sidebarCollapsed ? "justify-center flex-col gap-2" : "justify-between gap-3"
+              }`}
           >
             <div className="flex items-center gap-3">
               <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-full ring-2 ring-accent/60">
@@ -368,15 +403,13 @@ export function AdminDashboard({
                   ? `Appointments (${pendingCount > 0 ? `${pendingCount} new` : appointments.length})`
                   : undefined
               }
-              className={`relative flex items-center rounded-xl transition-all ${
-                sidebarCollapsed
-                  ? "justify-center p-3"
-                  : "justify-between px-4 py-3"
-              } text-sm font-medium ${
-                activeMenu === "appointments"
+              className={`relative flex items-center rounded-xl transition-all ${sidebarCollapsed
+                ? "justify-center p-3"
+                : "justify-between px-4 py-3"
+                } text-sm font-medium ${activeMenu === "appointments"
                   ? "bg-dark text-bg shadow-sm"
                   : "text-ink-soft hover:bg-ink/5 hover:text-ink"
-              }`}
+                }`}
             >
               <div className="flex items-center gap-3">
                 <div className="relative">
@@ -392,13 +425,12 @@ export function AdminDashboard({
 
               {!sidebarCollapsed && (
                 <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                    activeMenu === "appointments"
-                      ? "bg-accent text-dark font-display"
-                      : pendingCount > 0
-                        ? "bg-amber-500/20 text-amber-600 dark:text-amber-400 font-bold"
-                        : "bg-ink/10 text-ink"
-                  }`}
+                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${activeMenu === "appointments"
+                    ? "bg-accent text-dark font-display"
+                    : pendingCount > 0
+                      ? "bg-amber-500/20 text-amber-600 dark:text-amber-400 font-bold"
+                      : "bg-ink/10 text-ink"
+                    }`}
                 >
                   {pendingCount > 0 ? `${pendingCount} new` : appointments.length}
                 </span>
@@ -412,15 +444,13 @@ export function AdminDashboard({
                 setFeedback(null);
               }}
               title={sidebarCollapsed ? `Manage Barbers (${barbers.length})` : undefined}
-              className={`relative flex items-center rounded-xl transition-all ${
-                sidebarCollapsed
-                  ? "justify-center p-3"
-                  : "justify-between px-4 py-3"
-              } text-sm font-medium ${
-                activeMenu === "barbers"
+              className={`relative flex items-center rounded-xl transition-all ${sidebarCollapsed
+                ? "justify-center p-3"
+                : "justify-between px-4 py-3"
+                } text-sm font-medium ${activeMenu === "barbers"
                   ? "bg-dark text-bg shadow-sm"
                   : "text-ink-soft hover:bg-ink/5 hover:text-ink"
-              }`}
+                }`}
             >
               <div className="flex items-center gap-3">
                 <div className="relative">
@@ -436,15 +466,35 @@ export function AdminDashboard({
 
               {!sidebarCollapsed && (
                 <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                    activeMenu === "barbers"
-                      ? "bg-accent text-dark font-display"
-                      : "bg-ink/10 text-ink"
-                  }`}
+                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${activeMenu === "barbers"
+                    ? "bg-accent text-dark font-display"
+                    : "bg-ink/10 text-ink"
+                    }`}
                 >
                   {barbers.length}
                 </span>
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveMenu("settings");
+                setFeedback(null);
+              }}
+              title={sidebarCollapsed ? "Shop & Payment Settings" : undefined}
+              className={`relative flex items-center rounded-xl transition-all ${sidebarCollapsed
+                ? "justify-center p-3"
+                : "justify-between px-4 py-3"
+                } text-sm font-medium ${activeMenu === "settings"
+                  ? "bg-dark text-bg shadow-sm"
+                  : "text-ink-soft hover:bg-ink/5 hover:text-ink"
+                }`}
+            >
+              <div className="flex items-center gap-3">
+                <Settings className="h-5 w-5 flex-shrink-0" />
+                {!sidebarCollapsed && <span>Settings</span>}
+              </div>
             </button>
           </nav>
         </div>
@@ -471,9 +521,8 @@ export function AdminDashboard({
           <button
             onClick={logout}
             title={sidebarCollapsed ? "Sign Out" : undefined}
-            className={`w-full flex items-center justify-center gap-2 rounded-lg border border-ink/15 py-2.5 text-xs font-medium text-ink transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-500 ${
-              sidebarCollapsed ? "px-2" : ""
-            }`}
+            className={`w-full flex items-center justify-center gap-2 rounded-lg border border-ink/15 py-2.5 text-xs font-medium text-ink transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-500 ${sidebarCollapsed ? "px-2" : ""
+              }`}
           >
             <LogOut className="h-4 w-4 flex-shrink-0" />
             {!sidebarCollapsed && <span>Sign Out</span>}
@@ -487,19 +536,17 @@ export function AdminDashboard({
         {feedback && (
           <div
             role="status"
-            className={`fixed bottom-6 right-6 z-50 flex max-w-md items-center justify-between gap-4 rounded-2xl border p-4 shadow-2xl backdrop-blur-md transition-all animate-in slide-in-from-bottom-5 duration-300 ${
-              feedback.type === "success"
-                ? "border-emerald-500/30 bg-[#161616]/95 text-white shadow-emerald-950/20"
-                : "border-red-500/30 bg-[#161616]/95 text-white shadow-red-950/20"
-            }`}
+            className={`fixed bottom-6 right-6 z-50 flex max-w-md items-center justify-between gap-4 rounded-2xl border p-4 shadow-2xl backdrop-blur-md transition-all animate-in slide-in-from-bottom-5 duration-300 ${feedback.type === "success"
+              ? "border-emerald-500/30 bg-[#161616]/95 text-white shadow-emerald-950/20"
+              : "border-red-500/30 bg-[#161616]/95 text-white shadow-red-950/20"
+              }`}
           >
             <div className="flex items-center gap-3">
               <span
-                className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                  feedback.type === "success"
-                    ? "bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/40"
-                    : "bg-red-500/20 text-red-400 ring-1 ring-red-500/40"
-                }`}
+                className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold ${feedback.type === "success"
+                  ? "bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/40"
+                  : "bg-red-500/20 text-red-400 ring-1 ring-red-500/40"
+                  }`}
               >
                 {feedback.type === "success" ? (
                   <Check className="h-4 w-4" />
@@ -531,11 +578,21 @@ export function AdminDashboard({
             <div>
               <h1 className="font-display text-4xl text-ink md:text-5xl">Appointments</h1>
 
-              {/* 2-tile compact stats row */}
+              {/* 4-tile compact stats row */}
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <div className="flex items-center justify-between rounded-lg border border-ink/10 bg-bg-secondary px-3 py-2.5 shadow-sm">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-soft">Today</span>
                   <span className="font-display text-2xl text-accent tabular-nums">{todayCount}</span>
+                </div>
+                <div className="flex items-center justify-between rounded-lg border border-ink/10 bg-bg-secondary px-3 py-2.5 shadow-sm">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-soft">Upcoming</span>
+                  <span className="font-display text-2xl text-ink tabular-nums">{upcomingCount}</span>
+                </div>
+                <div className="flex items-center justify-between rounded-lg border border-ink/10 bg-bg-secondary px-3 py-2.5 shadow-sm">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-soft">Pending</span>
+                  <span className={`font-display text-2xl tabular-nums ${pendingCount > 0 ? "text-amber-500 font-bold" : "text-ink"}`}>
+                    {pendingCount}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between rounded-lg border border-ink/10 bg-bg-secondary px-3 py-2.5 shadow-sm">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-soft">Total</span>
@@ -554,11 +611,10 @@ export function AdminDashboard({
                       key={f}
                       type="button"
                       onClick={() => setFilter(f)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold uppercase tracking-wider transition-all duration-150 active:scale-[0.96] ${
-                        filter === f
-                          ? "bg-dark text-bg shadow-sm"
-                          : "border border-ink/15 text-ink-soft hover:border-ink/40 hover:text-ink"
-                      }`}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold uppercase tracking-wider transition-all duration-150 active:scale-[0.96] ${filter === f
+                        ? "bg-dark text-bg shadow-sm"
+                        : "border border-ink/15 text-ink-soft hover:border-ink/40 hover:text-ink"
+                        }`}
                     >
                       {f}
                     </button>
@@ -697,7 +753,7 @@ export function AdminDashboard({
                       {/* Deposit & payment method */}
                       <div className="mt-3 flex items-center justify-end gap-2">
                         <p className="font-display text-lg text-accent tabular-nums">
-                          {a.amountETB?.toLocaleString() ?? "400"} ETB
+                          {((a.amountETB ?? settingsState?.depositETB) || 400).toLocaleString()} ETB
                         </p>
                         <span className="inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-ink/10 text-ink-soft">
                           {a.paymentMethod ?? "cash"}
@@ -813,11 +869,10 @@ export function AdminDashboard({
                 return (
                   <div
                     key={b.id}
-                    className={`flex flex-col justify-between rounded-2xl border p-5 transition-shadow shadow-[var(--shadow-card)] ${
-                      b.active
-                        ? "border-ink/10 bg-bg-secondary hover:border-ink/20"
-                        : "border-ink/10 bg-bg/50 opacity-75"
-                    }`}
+                    className={`flex flex-col justify-between rounded-2xl border p-5 transition-shadow shadow-[var(--shadow-card)] ${b.active
+                      ? "border-ink/10 bg-bg-secondary hover:border-ink/20"
+                      : "border-ink/10 bg-bg/50 opacity-75"
+                      }`}
                   >
                     <div>
                       {/* Barber Avatar & Active Status */}
@@ -832,11 +887,10 @@ export function AdminDashboard({
                           />
                         </div>
                         <span
-                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ${
-                            b.active
-                              ? "bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/20"
-                              : "bg-ink/10 text-ink-soft border border-ink/10"
-                          }`}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ${b.active
+                            ? "bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/20"
+                            : "bg-ink/10 text-ink-soft border border-ink/10"
+                            }`}
                         >
                           {b.active ? "Active" : "Inactive"}
                         </span>
@@ -905,6 +959,350 @@ export function AdminDashboard({
                   </div>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {/* ================= VIEW 3: SHOP & PAYMENT SETTINGS ================= */}
+        {activeMenu === "settings" && (
+          <div className="space-y-6">
+            {/* Header */}
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1 className="font-display text-4xl text-ink md:text-5xl">Shop Settings</h1>
+                <p className="mt-1 text-sm text-ink-soft max-w-2xl">
+                  Manage the dynamic booking deposit amount, payment accounts (Telebirr &amp; Banks), and studio address and contact information.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSaveSettings}
+                disabled={savingSettings}
+                className="flex items-center gap-2 rounded-xl bg-accent px-6 py-2.5 font-display text-sm tracking-wider uppercase text-dark transition-all hover:brightness-110 active:scale-95 shadow-sm disabled:opacity-50"
+              >
+                <Save className="h-4 w-4" />
+                <span>{savingSettings ? "Saving Changes..." : "Save Settings"}</span>
+              </button>
+            </div>
+
+            {/* Grid of Settings Cards */}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {/* Card 1: Booking Deposit */}
+              <div className="rounded-2xl border border-ink/15 bg-bg p-5 shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center gap-3 border-b border-ink/10 pb-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                      <CreditCard className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h2 className="font-display text-xl text-ink">Booking Deposit Amount</h2>
+                      <p className="text-xs text-ink-soft">
+                        The upfront deposit required from clients to secure an appointment.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 space-y-4">
+                    <div>
+                      <label htmlFor="setting-deposit" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                        Deposit Amount (ETB)
+                      </label>
+                      <div className="mt-1.5 flex items-center rounded-xl border border-ink/15 bg-bg-secondary focus-within:border-accent focus-within:ring-1 focus-within:ring-accent transition-all overflow-hidden">
+                        <input
+                          id="setting-deposit"
+                          type="number"
+                          min="0"
+                          step="10"
+                          value={settingsState.depositETB ?? 400}
+                          onChange={(e) =>
+                            setSettingsState((prev) => ({
+                              ...prev,
+                              depositETB: Number(e.target.value) || 0,
+                            }))
+                          }
+                          className="w-full bg-transparent px-4 py-2.5 text-base font-semibold text-ink outline-none"
+                          placeholder="400"
+                        />
+                        <span className="pr-4 text-xs font-bold text-accent">ETB</span>
+                      </div>
+                      <p className="mt-1.5 text-[11px] text-ink-soft">
+                        Currently: <span className="font-bold text-ink">{settingsState.depositETB.toLocaleString()} ETB</span>. This amount is automatically charged during customer checkout and stored with each confirmed booking.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-5 rounded-xl bg-ink/5 p-3 text-xs text-ink-soft">
+                  <span className="font-semibold text-ink">Note: </span>
+                  Updating this amount takes effect immediately for all subsequent customer bookings and shows across the booking wizard and receipt screens.
+                </div>
+              </div>
+
+              {/* Card 2: Telebirr Payment */}
+              <div className="rounded-2xl border border-ink/15 bg-bg p-5 shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center gap-3 border-b border-ink/10 pb-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                      <Phone className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h2 className="font-display text-xl text-ink">Telebirr Account Details</h2>
+                      <p className="text-xs text-ink-soft">
+                        Shown to customers who choose Telebirr for paying the booking deposit.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 space-y-4">
+                    <div>
+                      <label htmlFor="setting-telebirr-number" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                        Telebirr Phone / Account Number
+                      </label>
+                      <input
+                        id="setting-telebirr-number"
+                        type="text"
+                        value={settingsState.telebirrNumber ?? ""}
+                        onChange={(e) =>
+                          setSettingsState((prev) => ({
+                            ...prev,
+                            telebirrNumber: e.target.value,
+                          }))
+                        }
+                        className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                        placeholder="0911234567"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="setting-telebirr-name" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                        Receiver / Account Name
+                      </label>
+                      <input
+                        id="setting-telebirr-name"
+                        type="text"
+                        value={settingsState.telebirrName ?? ""}
+                        onChange={(e) =>
+                          setSettingsState((prev) => ({
+                            ...prev,
+                            telebirrName: e.target.value,
+                          }))
+                        }
+                        className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                        placeholder="360°_BLADEZ / Dawit"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-5 rounded-xl bg-ink/5 p-3 text-xs text-ink-soft">
+                  Clients are provided a 1-tap copy button for this number and instruction to transfer the exact deposit.
+                </div>
+              </div>
+
+              {/* Card 3: Bank Transfer Account */}
+              <div className="rounded-2xl border border-ink/15 bg-bg p-5 shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center gap-3 border-b border-ink/10 pb-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                      <Building2 className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h2 className="font-display text-xl text-ink">
+                        {settingsState.bankName?.trim() ? settingsState.bankName : "Bank Transfer Details"}
+                      </h2>
+                      <p className="text-xs text-ink-soft">
+                        Configure the bank name, account number, and holder name shown to customers choosing bank transfer.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 space-y-4">
+                    <div>
+                      <label htmlFor="setting-bank-name" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                        Bank Name
+                      </label>
+                      <input
+                        id="setting-bank-name"
+                        type="text"
+                        value={settingsState.bankName ?? ""}
+                        onChange={(e) =>
+                          setSettingsState((prev) => ({
+                            ...prev,
+                            bankName: e.target.value,
+                          }))
+                        }
+                        className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                        placeholder="e.g. Commercial Bank of Ethiopia (CBE), Awash Bank, etc."
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="setting-cbe-account" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                        Account Number
+                      </label>
+                      <input
+                        id="setting-cbe-account"
+                        type="text"
+                        value={settingsState.cbeAccount ?? ""}
+                        onChange={(e) =>
+                          setSettingsState((prev) => ({
+                            ...prev,
+                            cbeAccount: e.target.value,
+                          }))
+                        }
+                        className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all font-mono"
+                        placeholder="1000123456789"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="setting-cbe-name" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                        Account Holder Name
+                      </label>
+                      <input
+                        id="setting-cbe-name"
+                        type="text"
+                        value={settingsState.cbeName ?? ""}
+                        onChange={(e) =>
+                          setSettingsState((prev) => ({
+                            ...prev,
+                            cbeName: e.target.value,
+                          }))
+                        }
+                        className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                        placeholder="360°_BLADEZ BARBERSHOP"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-5 rounded-xl bg-ink/5 p-3 text-xs text-ink-soft">
+                  Customers can copy this account number directly from the booking checkout modal.
+                </div>
+              </div>
+
+              {/* Card 4: Studio Contact & Location */}
+              <div className="rounded-2xl border border-ink/15 bg-bg p-5 shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center gap-3 border-b border-ink/10 pb-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                      <MapPin className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h2 className="font-display text-xl text-ink">Studio Contact &amp; Address</h2>
+                      <p className="text-xs text-ink-soft">
+                        Displayed in website footer, Hours &amp; Location section, and SEO schema.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="setting-phone" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                          Phone Number
+                        </label>
+                        <input
+                          id="setting-phone"
+                          type="text"
+                          value={settingsState.phone ?? ""}
+                          onChange={(e) =>
+                            setSettingsState((prev) => ({
+                              ...prev,
+                              phone: e.target.value,
+                            }))
+                          }
+                          className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                          placeholder="+251 91 123 4567"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="setting-email" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                          Contact Email
+                        </label>
+                        <input
+                          id="setting-email"
+                          type="email"
+                          value={settingsState.email ?? ""}
+                          onChange={(e) =>
+                            setSettingsState((prev) => ({
+                              ...prev,
+                              email: e.target.value,
+                            }))
+                          }
+                          className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                          placeholder="info@360bladez.com"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="setting-street" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                        Street Address
+                      </label>
+                      <input
+                        id="setting-street"
+                        type="text"
+                        value={settingsState.addressStreet ?? ""}
+                        onChange={(e) =>
+                          setSettingsState((prev) => ({
+                            ...prev,
+                            addressStreet: e.target.value,
+                          }))
+                        }
+                        className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                        placeholder="Bole Medhanialem, Cameroon St."
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="setting-suite" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                          Suite / Floor / Building
+                        </label>
+                        <input
+                          id="setting-suite"
+                          type="text"
+                          value={settingsState.addressSuite ?? ""}
+                          onChange={(e) =>
+                            setSettingsState((prev) => ({
+                              ...prev,
+                              addressSuite: e.target.value,
+                            }))
+                          }
+                          className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                          placeholder="Atlas Mall, 2nd Floor, Suite 204"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="setting-city" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                          City, Country
+                        </label>
+                        <input
+                          id="setting-city"
+                          type="text"
+                          value={settingsState.addressCity ?? ""}
+                          onChange={(e) =>
+                            setSettingsState((prev) => ({
+                              ...prev,
+                              addressCity: e.target.value,
+                            }))
+                          }
+                          className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                          placeholder="Addis Ababa, Ethiopia"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-5 rounded-xl bg-ink/5 p-3 text-xs text-ink-soft">
+                  Changes to contact and address are instantly reflected on the homepage &amp; customer booking pages.
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -1294,11 +1692,10 @@ function SystemConfirmModal({
       >
         <div className="flex items-start gap-4">
           <div
-            className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full ${
-              confirmVariant === "danger"
-                ? "bg-red-500/15 text-red-500 ring-1 ring-red-500/30"
-                : "bg-accent/15 text-accent ring-1 ring-accent/30"
-            }`}
+            className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full ${confirmVariant === "danger"
+              ? "bg-red-500/15 text-red-500 ring-1 ring-red-500/30"
+              : "bg-accent/15 text-accent ring-1 ring-accent/30"
+              }`}
           >
             {confirmVariant === "danger" ? (
               <AlertTriangle className="h-6 w-6" />
@@ -1324,11 +1721,10 @@ function SystemConfirmModal({
           <button
             type="button"
             onClick={onConfirm}
-            className={`rounded-lg px-4 py-2 text-xs font-semibold uppercase tracking-wider transition-all shadow-sm ${
-              confirmVariant === "danger"
-                ? "bg-red-600 text-white hover:bg-red-700 active:scale-95"
-                : "bg-accent text-dark hover:brightness-110 active:scale-95"
-            }`}
+            className={`rounded-lg px-4 py-2 text-xs font-semibold uppercase tracking-wider transition-all shadow-sm ${confirmVariant === "danger"
+              ? "bg-red-600 text-white hover:bg-red-700 active:scale-95"
+              : "bg-accent text-dark hover:brightness-110 active:scale-95"
+              }`}
           >
             {confirmLabel}
           </button>
@@ -1370,12 +1766,24 @@ function BarberScheduleModal({ barber, onClose, onSuccess }: BarberScheduleModal
 
   // Load schedule for visible week
   useEffect(() => {
-    setLoading(true);
+    let ignore = false;
+    queueMicrotask(() => {
+      if (!ignore) setLoading(true);
+    });
     fetchBarberSchedule(barber.id, weekDays[0], weekDays[6])
-      .then(setEntries)
-      .catch(() => setEntries([]))
-      .finally(() => setLoading(false));
-  }, [barber.id, weekOffset]);
+      .then((data) => {
+        if (!ignore) setEntries(data);
+      })
+      .catch(() => {
+        if (!ignore) setEntries([]);
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [barber.id, weekDays]);
 
   function getEntry(date: string): BarberScheduleEntry | undefined {
     return entries.find((e) => e.date === date);
@@ -1489,15 +1897,14 @@ function BarberScheduleModal({ barber, onClose, onSuccess }: BarberScheduleModal
                     type="button"
                     disabled={pending || isPast}
                     onClick={() => toggleDay(dtStr)}
-                    className={`flex flex-col items-center rounded-xl py-3 px-1 text-center transition-all border ${
-                      isPast
-                        ? "opacity-30 cursor-not-allowed border-ink/10 bg-bg-secondary"
-                        : isScheduled && entry
+                    className={`flex flex-col items-center rounded-xl py-3 px-1 text-center transition-all border ${isPast
+                      ? "opacity-30 cursor-not-allowed border-ink/10 bg-bg-secondary"
+                      : isScheduled && entry
                         ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20"
                         : isDayOff
-                        ? "border-red-400/30 bg-red-500/8 text-red-600 hover:bg-red-500/15"
-                        : "border-ink/15 bg-bg-secondary text-ink-soft hover:border-accent hover:text-accent"
-                    }`}
+                          ? "border-red-400/30 bg-red-500/8 text-red-600 hover:bg-red-500/15"
+                          : "border-ink/15 bg-bg-secondary text-ink-soft hover:border-accent hover:text-accent"
+                      }`}
                   >
                     <span className="text-[10px] font-bold uppercase tracking-wider">{meta.weekday}</span>
                     <span className="font-display text-xl mt-1">{meta.day}</span>
