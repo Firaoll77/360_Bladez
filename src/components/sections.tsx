@@ -1,12 +1,8 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import type { Barber } from "@prisma/client";
 import {
-  OPEN_MIN,
-  CLOSE_MIN,
-  BREAK_START_MIN,
-  BREAK_END_MIN,
   minutesNowEat,
   todayEat,
 } from "@/lib/time";
@@ -14,7 +10,6 @@ import {
   MapPin,
   Phone,
   Mail,
-  Globe,
 } from "lucide-react";
 import { formatEthDate, gregorianToEth } from "@/lib/ethiopian";
 
@@ -81,10 +76,8 @@ const SCHEDULE: ScheduleDay[] = [
 const DAYS_ORDER = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export function HoursSection() {
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const snapshot = useSyncExternalStore(subscribeTimer, getTimeSnapshot, getServerTimeSnapshot);
-  const [datePart, minPart] = snapshot.split("_");
-  const nowMin = Number(minPart || 0);
+  const [datePart] = snapshot.split("_");
 
   // Ethiopian calendar date calculation
   const [y, m, d] = datePart.split("-").map(Number);
@@ -94,20 +87,6 @@ export function HoursSection() {
   const currentDayIndex = new Date(`${datePart}T12:00:00Z`).getUTCDay();
   const currentDayName = DAYS_ORDER[currentDayIndex];
   const todayRow = SCHEDULE.find((s) => s.day === currentDayName);
-  const todayCloseMin = todayRow ? todayRow.closeMin : CLOSE_MIN;
-
-  const isMorning = nowMin >= OPEN_MIN && nowMin < BREAK_START_MIN;
-  const isBreak = nowMin >= BREAK_START_MIN && nowMin < BREAK_END_MIN;
-  const isAfternoon = nowMin >= BREAK_END_MIN && nowMin < todayCloseMin;
-  const isOpen = isMorning || isAfternoon;
-
-  function handleCopy(text: string, key: string) {
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(text);
-      setCopiedKey(key);
-      setTimeout(() => setCopiedKey(null), 2000);
-    }
-  }
 
   return (
     <>
@@ -118,7 +97,7 @@ export function HoursSection() {
           __html: JSON.stringify({
             "@context": "https://schema.org",
             "@type": "BarberShop",
-            name: "360 Bladez Barbershop",
+            name: "360° Bladez Barbershop",
             address: {
               "@type": "PostalAddress",
               streetAddress: "Bole Road, Next to Friendship City Center, 2nd Floor, Suite 204",
@@ -174,9 +153,8 @@ export function HoursSection() {
                     return (
                       <li
                         key={row.day}
-                        className={`flex items-center justify-between py-3.5 first:pt-4 ${
-                          isToday ? "rounded-lg px-3 -mx-3 bg-accent/10" : ""
-                        }`}
+                        className={`flex items-center justify-between py-3.5 first:pt-4 ${isToday ? "rounded-lg px-3 -mx-3 bg-accent/10" : ""
+                          }`}
                       >
                         <span className={`font-semibold ${isToday ? "text-accent" : "text-ink"}`}>
                           {row.day}
@@ -204,14 +182,14 @@ export function HoursSection() {
 
             {/* Column 2: Map & Contact Info */}
             <div className="flex flex-col gap-6">
-              {/* Map */}
-              <div className="relative min-h-[260px] sm:min-h-[280px] w-full overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-[var(--shadow-card)]">
+              {/* Map (footer overlay cropped cleanly via wrapper overflow-hidden) */}
+              <div className="relative h-[280px] sm:h-[300px] w-full overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-[var(--shadow-card)]">
                 <iframe
-                  className="h-full w-full border-0 min-h-[260px] sm:min-h-[280px]"
+                  className="absolute -top-1 left-0 w-full h-[calc(100%+45px)] border-0"
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
                   src="https://www.openstreetmap.org/export/embed.html?bbox=38.7800%2C8.9920%2C38.7920%2C9.0020&layer=mapnik&marker=8.997238%2C38.786512"
-                  title="Map showing 360 Bladez on Bole Road"
+                  title="Map showing 360° Bladez on Bole Road"
                 />
               </div>
 
@@ -224,7 +202,7 @@ export function HoursSection() {
                       <MapPin size={20} />
                     </span>
                     <address className="not-italic text-sm">
-                      <span className="block font-semibold text-ink">360 Bladez Barbershop</span>
+                      <span className="block font-semibold text-ink">360° Bladez Barbershop</span>
                       <span className="block text-ink-soft">Bole Road, Next to Friendship City Center</span>
                       <span className="block text-ink-soft">2nd Floor, Suite 204 · Addis Ababa</span>
                     </address>
@@ -257,8 +235,8 @@ export function HoursSection() {
                   </li>
                 </ul>
 
-                {/* Interactive Action Buttons */}
-                <div className="mt-6 flex flex-col sm:flex-row gap-2.5">
+                {/* Action Buttons */}
+                <div className="mt-6 flex flex-col sm:flex-row gap-3">
                   {/* Google Maps Directions */}
                   <a
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-3 font-display text-base uppercase tracking-wider font-semibold text-dark shadow-sm transition-all duration-200 hover:opacity-90 active:scale-[0.98]"
@@ -271,29 +249,11 @@ export function HoursSection() {
 
                   {/* Call Studio */}
                   <a
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-ink/20 bg-transparent px-4 py-3 font-display text-base uppercase tracking-wider font-semibold text-ink transition-all duration-200 hover:border-ink active:scale-[0.98]"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-ink/20 bg-transparent px-4 py-3 font-display text-base uppercase tracking-wider font-semibold text-ink transition-all duration-200 hover:border-ink active:scale-[0.98]"
                     href="tel:+251911360360"
                   >
                     <span>Call Studio</span>
                   </a>
-
-                  {/* 1-Tap Copy for Taxi (Ride / Feres) */}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleCopy(
-                        "360 Bladez Barbershop, Bole Road next to Friendship City Center, Addis Ababa",
-                        "address"
-                      )
-                    }
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-ink/20 bg-bg px-4 py-3 font-display text-base uppercase tracking-wider font-semibold text-ink transition-all duration-200 hover:border-accent hover:text-accent active:scale-[0.98]"
-                  >
-                    {copiedKey === "address" ? (
-                      <span className="text-emerald-700">Copied!</span>
-                    ) : (
-                      <span>Copy Taxi Note</span>
-                    )}
-                  </button>
                 </div>
               </div>
             </div>
