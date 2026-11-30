@@ -54,7 +54,7 @@ export function BookingsManager() {
   return (
     <div>
       {/* Search Form Card */}
-      <div className="rounded-2xl border border-ink/10 bg-bg-secondary p-5 sm:p-6 shadow-[var(--shadow-card)]">
+      <div className="radius-container-2xl border border-ink/10 bg-bg-secondary p-5 sm:p-6 shadow-[var(--shadow-card)]">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           {/* Reference Code */}
           <div>
@@ -72,7 +72,7 @@ export function BookingsManager() {
               onChange={(e) => setRefCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16))}
               onKeyDown={(e) => e.key === "Enter" && refCode.trim() && phone.trim() && search()}
               placeholder="e.g. 7K2M9X4P"
-              className="w-full font-mono tracking-wider rounded-xl border border-ink/20 bg-bg px-4 py-2.5 text-base sm:text-sm text-ink placeholder:font-sans placeholder:tracking-normal focus:border-accent focus:outline-none"
+              className="w-full font-mono tracking-wider rounded-nested border border-ink/20 bg-bg px-4 py-2.5 text-base sm:text-sm text-ink placeholder:font-sans placeholder:tracking-normal focus:border-accent focus:outline-none"
             />
           </div>
 
@@ -91,7 +91,7 @@ export function BookingsManager() {
               onChange={(e) => setPhone(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && refCode.trim() && phone.trim() && search()}
               placeholder="+251 9xx xxx xxx"
-              className="w-full rounded-xl border border-ink/20 bg-bg px-4 py-2.5 text-base sm:text-sm text-ink focus:border-accent focus:outline-none"
+              className="w-full rounded-nested border border-ink/20 bg-bg px-4 py-2.5 text-base sm:text-sm text-ink focus:border-accent focus:outline-none"
             />
           </div>
 
@@ -100,7 +100,7 @@ export function BookingsManager() {
             type="button"
             onClick={search}
             disabled={pending || !refCode.trim() || !phone.trim()}
-            className="w-full sm:w-auto h-[42px] rounded-xl bg-dark px-7 text-sm font-semibold text-bg transition-all duration-150 hover:opacity-85 active:scale-[0.96] disabled:opacity-40"
+            className="w-full sm:w-auto h-[42px] rounded-nested bg-dark px-7 text-sm font-semibold text-bg transition-all duration-150 hover:opacity-85 active:scale-[0.96] disabled:opacity-40"
           >
             {pending ? "Finding…" : "Find Booking"}
           </button>
@@ -109,21 +109,21 @@ export function BookingsManager() {
 
       {/* Success Notification */}
       {successMsg && (
-        <div className="mt-5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3.5 text-sm font-medium text-emerald-800 dark:text-emerald-300">
+        <div className="mt-5 rounded-nested border border-emerald-500/20 bg-emerald-500/10 p-3.5 text-sm font-medium text-emerald-800 dark:text-emerald-300">
           {successMsg}
         </div>
       )}
 
       {/* Error Notification */}
       {error && (
-        <div className="mt-5 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3.5 text-sm font-medium text-amber-900 dark:text-amber-200">
+        <div className="mt-5 rounded-nested border border-amber-500/20 bg-amber-500/10 p-3.5 text-sm font-medium text-amber-900 dark:text-amber-200">
           <p>{error}</p>
         </div>
       )}
 
       {/* Booking Details Result */}
       {booking && (
-        <div className="mt-6 overflow-hidden rounded-2xl border border-ink/15 bg-bg-secondary shadow-[var(--shadow-card)]">
+        <div className="radius-container-2xl mt-6 overflow-hidden border border-ink/15 bg-bg-secondary shadow-[var(--shadow-card)]">
           {/* Top Banner */}
           <div className="border-b border-ink/10 bg-amber-500/10 px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -142,7 +142,7 @@ export function BookingsManager() {
 
           <div className="p-6 space-y-5">
             {/* Countdown / Time Left Banner */}
-            <div className="rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 flex items-center justify-between gap-4">
+            <div className="rounded-nested border border-accent/30 bg-accent/10 px-4 py-3 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <Clock className="h-5 w-5 text-accent flex-shrink-0" />
                 <div>
@@ -205,7 +205,7 @@ export function BookingsManager() {
                 {booking.paymentProofUrl ? (
                   <div
                     onClick={() => setShowFullReceipt(true)}
-                    className="group relative cursor-pointer overflow-hidden rounded-lg border border-ink/15 bg-black/5 hover:border-accent transition-all flex-shrink-0"
+                    className="group relative cursor-pointer overflow-hidden rounded-nested border border-ink/15 bg-black/5 hover:border-accent transition-all flex-shrink-0"
                   >
                     <Image
                       src={booking.paymentProofUrl}
@@ -280,14 +280,14 @@ export function BookingsManager() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-h-[90vh] max-w-lg overflow-auto rounded-2xl bg-bg p-4 shadow-2xl"
+            className="radius-container-2xl relative max-h-[90vh] max-w-lg overflow-auto bg-bg p-4 shadow-2xl"
           >
             <div className="flex items-center justify-between pb-3 border-b border-ink/10">
               <p className="text-sm font-bold text-ink">Payment Receipt Screenshot</p>
               <button
                 type="button"
                 onClick={() => setShowFullReceipt(false)}
-                className="rounded-lg p-1 text-ink-soft hover:bg-ink/10 hover:text-ink"
+                className="rounded-nested p-1 text-ink-soft hover:bg-ink/10 hover:text-ink"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -298,7 +298,7 @@ export function BookingsManager() {
                 alt="Payment proof full"
                 width={600}
                 height={800}
-                className="max-h-[75vh] w-auto object-contain rounded-xl"
+                className="max-h-[75vh] w-auto object-contain rounded-nested"
                 unoptimized
               />
             </div>

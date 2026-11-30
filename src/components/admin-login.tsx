@@ -26,7 +26,7 @@ export function AdminLogin() {
   }
 
   return (
-    <div className="rounded-2xl border border-ink/10 bg-bg-secondary p-8 shadow-[var(--shadow-card)]">
+    <div className="radius-container-2xl border border-ink/10 bg-bg-secondary p-8 shadow-[var(--shadow-card)]">
       {/* Label */}
       <label className="block text-sm font-semibold text-ink" htmlFor="key">
         Access code
@@ -41,7 +41,7 @@ export function AdminLogin() {
           value={key}
           onChange={(e) => setKey(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && submit()}
-          className="w-full rounded-xl border border-ink/20 bg-bg px-4 py-3 pr-11 text-base text-ink focus:border-accent focus:outline-none"
+          className="w-full rounded-nested border border-ink/20 bg-bg px-4 py-3 pr-11 text-base text-ink focus:border-accent focus:outline-none"
           placeholder="Enter your access code"
         />
         <button
@@ -56,7 +56,7 @@ export function AdminLogin() {
 
       {/* Error */}
       {errorMsg && (
-        <div className="mt-3.5 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm font-semibold text-red-700">
+        <div className="mt-3.5 rounded-nested border border-red-500/20 bg-red-500/10 p-3 text-sm font-semibold text-red-700">
           {errorMsg}
         </div>
       )}
@@ -65,7 +65,7 @@ export function AdminLogin() {
       <button
         onClick={submit}
         disabled={pending || !key}
-        className={`mt-5 w-full rounded-xl px-6 py-3.5 text-sm font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
+        className={`mt-5 w-full rounded-nested px-6 py-3.5 text-sm font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
           key && !pending
             ? "bg-dark text-bg hover:opacity-85"
             : "bg-ink/20 text-ink-soft"

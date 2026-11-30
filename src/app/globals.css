@@ -82,3 +82,65 @@ p {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
 }
+
+/* =========================================================================
+   Concentric Nested Border-Radius System
+   Formula: Inner Radius = max(Floor, Outer Radius - (Padding + Border))
+   ========================================================================= */
+
+:root {
+  --radius-outer: 20px;
+  --pad: 10px;
+  --radius-floor: max(8px, calc(var(--radius-outer) * 0.5));
+  --radius-inner: max(var(--radius-floor), calc(var(--radius-outer) - var(--pad)));
+}
+
+.nested-container {
+  border-radius: var(--radius-outer);
+}
+
+.nested-child,
+.rounded-nested {
+  border-radius: var(
+    --radius-inner,
+    max(
+      var(--radius-floor, max(8px, calc(var(--radius-outer, 20px) * 0.5))),
+      calc(var(--radius-outer, 20px) - var(--pad, 10px))
+    )
+  );
+}
+
+/* 10px spacing grid container presets */
+.radius-container-2xl {
+  --radius-outer: 24px;
+  --pad: 20px;
+  --radius-floor: max(10px, calc(var(--radius-outer) * 0.5));
+  --radius-inner: max(var(--radius-floor), calc(var(--radius-outer) - var(--pad)));
+  border-radius: var(--radius-outer);
+}
+
+.radius-container-xl {
+  --radius-outer: 20px;
+  --pad: 10px;
+  --radius-floor: max(8px, calc(var(--radius-outer) * 0.5));
+  --radius-inner: max(var(--radius-floor), calc(var(--radius-outer) - var(--pad)));
+  border-radius: var(--radius-outer);
+}
+
+.radius-container-lg {
+  --radius-outer: 16px;
+  --pad: 10px;
+  --radius-floor: max(8px, calc(var(--radius-outer) * 0.5));
+  --radius-inner: max(var(--radius-floor), calc(var(--radius-outer) - var(--pad)));
+  border-radius: var(--radius-outer);
+}
+
+.radius-container-md {
+  --radius-outer: 12px;
+  --pad: 10px;
+  /* 12px outer with 10px gap: 12 - 10 = 2px. Exception clamps to floor (6-8px) */
+  --radius-floor: max(8px, calc(var(--radius-outer) * 0.5));
+  --radius-inner: max(var(--radius-floor), calc(var(--radius-outer) - var(--pad)));
+  border-radius: var(--radius-outer);
+}
+

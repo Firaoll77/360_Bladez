@@ -319,7 +319,7 @@ export function BookingWizard({
   if (done) {
     const refCode = done.id.slice(-8).toUpperCase();
     return (
-      <div className="rounded-2xl border border-ink/10 bg-bg-secondary p-8 sm:p-10 text-center shadow-[var(--shadow-card)]">
+      <div className="radius-container-2xl border border-ink/10 bg-bg-secondary p-6 sm:p-10 text-center shadow-[var(--shadow-card)]">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-accent/20">
           <CheckCircle2 className="h-7 w-7 text-accent" />
         </div>
@@ -328,7 +328,7 @@ export function BookingWizard({
           A confirmation has been logged for <span className="font-semibold text-ink">{phone}</span>.
         </p>
 
-        <div className="mt-6 mx-auto inline-flex items-center gap-3 rounded-xl border border-ink/15 bg-bg px-5 py-3 shadow-sm">
+        <div className="mt-6 mx-auto inline-flex items-center gap-3 rounded-nested border border-ink/15 bg-bg px-5 py-3 shadow-sm">
           <div className="text-left">
             <p className="text-[10px] font-bold uppercase tracking-wider text-ink-soft">Booking Reference</p>
             <p className="font-mono text-xl font-bold tracking-widest text-ink">{refCode}</p>
@@ -340,13 +340,13 @@ export function BookingWizard({
               setCopied(true);
               setTimeout(() => setCopied(false), 2000);
             }}
-            className="rounded-lg border border-ink/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:text-ink hover:border-ink/30 transition-colors"
+            className="rounded-nested border border-ink/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:text-ink hover:border-ink/30 transition-colors"
           >
             {copied ? "✓ Copied" : "Copy"}
           </button>
         </div>
 
-        <div className="mt-6 mx-auto max-w-md rounded-xl bg-bg p-4 text-left text-sm text-ink border border-ink/10 space-y-2.5">
+        <div className="mt-6 mx-auto max-w-md rounded-nested bg-bg p-4 text-left text-sm text-ink border border-ink/10 space-y-2.5">
           <div className="flex justify-between border-b border-ink/10 pb-2">
             <span className="text-ink-soft">Barber:</span>
             <span className="font-semibold">{barber?.name}</span>
@@ -376,10 +376,10 @@ export function BookingWizard({
         <p className="mt-4 text-xs text-ink-soft">Show this reference code at the front desk when you arrive.</p>
 
         <div className="mt-8 flex justify-center gap-4">
-          <Link href="/book" className="rounded-xl bg-dark px-6 py-3 text-sm font-semibold text-bg hover:opacity-85 transition-opacity">
+          <Link href="/book" className="rounded-nested bg-dark px-6 py-3 text-sm font-semibold text-bg hover:opacity-85 transition-opacity">
             Book Another
           </Link>
-          <Link href="/bookings" className="rounded-xl border border-ink/20 px-6 py-3 text-sm font-medium hover:border-ink transition-colors">
+          <Link href="/bookings" className="rounded-nested border border-ink/20 px-6 py-3 text-sm font-medium hover:border-ink transition-colors">
             My Bookings
           </Link>
         </div>
@@ -388,7 +388,7 @@ export function BookingWizard({
   }
 
   return (
-    <div className="rounded-lg border border-ink/10 bg-bg-secondary p-6 shadow-[var(--shadow-card)] md:p-10">
+    <div className="radius-container-2xl border border-ink/10 bg-bg-secondary p-5 sm:p-8 md:p-10 shadow-[var(--shadow-card)]">
       {/* Step indicator */}
       <ol className="mb-10 flex items-center justify-between border-b border-ink/10 pb-6 text-xs font-semibold uppercase tracking-widest sm:justify-start sm:gap-6">
         {["Barber", "Date & Time", "Details"].map((label, i) => (
@@ -431,7 +431,7 @@ export function BookingWizard({
                   key={b.id}
                   type="button"
                   onClick={() => setBarberId(b.id)}
-                  className={`group flex flex-col items-center rounded-2xl border p-5 text-center transition-all duration-150 active:scale-[0.98] ${isSelected
+                  className={`group flex flex-col items-center radius-container-xl nested-child border p-5 text-center transition-all duration-150 active:scale-[0.98] ${isSelected
                     ? "border-accent bg-bg ring-2 ring-accent shadow-[var(--shadow-card)]"
                     : "border-ink/10 bg-bg hover:border-accent hover:shadow-md"
                     }`}
@@ -450,10 +450,10 @@ export function BookingWizard({
 
       {/* ── STEP 2: Date & Time ──────────────────────────────────────────── */}
       {step === 2 && (
-        <div className="rounded-3xl border border-ink/10 bg-bg p-4 sm:p-8 shadow-sm">
+        <div className="radius-container-2xl border border-ink/10 bg-bg p-5 sm:p-8 shadow-sm">
           {/* Race condition alert: Slot taken while customer was reviewing details */}
           {slotTakenAlert && (
-            <div className="mb-6 flex items-start gap-3.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-amber-950 shadow-sm animate-in fade-in duration-200">
+            <div className="mb-6 flex items-start gap-3.5 rounded-nested border border-amber-500/30 bg-amber-500/10 p-4 text-amber-950 shadow-sm animate-in fade-in duration-200">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-900 mt-0.5">
                 <AlertCircle className="h-5 w-5" />
               </div>
@@ -477,7 +477,7 @@ export function BookingWizard({
             </div>
           )}
           {/* Selected barber recap */}
-          <div className="mb-5 flex items-center gap-3 rounded-xl bg-bg-secondary px-4 py-2.5 text-sm">
+          <div className="mb-5 flex items-center gap-3 rounded-nested bg-bg-secondary px-4 py-2.5 text-sm">
             <div className="relative h-8 w-8 overflow-hidden rounded-full border border-accent/40 bg-dark flex-shrink-0">
               <Image
                 src={barber?.photoUrl || `/barbers/${barber?.name.toLowerCase().replace(/[^a-z]+/g, "")}.jpg`}
@@ -498,11 +498,11 @@ export function BookingWizard({
             </div>
             <div className="flex items-center gap-2">
               <button type="button" onClick={prevWeek} disabled={weekOffset === 0} aria-label="Previous week"
-                className="flex h-11 w-11 items-center justify-center rounded-2xl border border-ink/15 bg-bg text-ink transition-all hover:border-ink/40 active:scale-[0.96] disabled:opacity-30 disabled:cursor-not-allowed">
+                className="flex h-11 w-11 items-center justify-center rounded-nested border border-ink/15 bg-bg text-ink transition-all hover:border-ink/40 active:scale-[0.96] disabled:opacity-30 disabled:cursor-not-allowed">
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <button type="button" onClick={nextWeek} disabled={isNextWeekDisabled} aria-label="Next week"
-                className="flex h-11 w-11 items-center justify-center rounded-2xl border border-ink/15 bg-bg text-ink transition-all hover:border-ink/40 active:scale-[0.96] disabled:opacity-30 disabled:cursor-not-allowed">
+                className="flex h-11 w-11 items-center justify-center rounded-nested border border-ink/15 bg-bg text-ink transition-all hover:border-ink/40 active:scale-[0.96] disabled:opacity-30 disabled:cursor-not-allowed">
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
@@ -523,7 +523,7 @@ export function BookingWizard({
                   type="button"
                   disabled={!available || isPast}
                   onClick={() => pickDate(dtStr)}
-                  className={`flex h-16 flex-col items-center justify-center rounded-xl px-0.5 transition-all active:scale-[0.96] ${isSelected
+                  className={`flex h-16 flex-col items-center justify-center rounded-nested px-0.5 transition-all active:scale-[0.96] ${isSelected
                     ? "bg-accent text-dark"
                     : !available || isPast
                       ? "opacity-30 cursor-not-allowed text-ink"
@@ -555,13 +555,13 @@ export function BookingWizard({
 
           {/* AM / PM toggle + Status Legend & Live Refresh */}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 pt-5">
-            <div className="inline-flex rounded-full border border-ink/10 bg-bg-secondary/60 p-1">
+            <div className="inline-flex rounded-nested border border-ink/10 bg-bg-secondary/60 p-1">
               {(["AM", "PM"] as const).map((p) => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => setPeriod(p)}
-                  className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${period === p
+                  className={`flex items-center gap-1.5 rounded-nested px-3.5 py-1.5 text-xs font-semibold transition-all ${period === p
                     ? "bg-bg text-ink shadow-sm border border-ink/10 font-bold"
                     : "text-ink-soft hover:text-ink"
                     }`}
@@ -590,7 +590,7 @@ export function BookingWizard({
                 onClick={refreshSlots}
                 disabled={loadingSlots}
                 title="Refresh availability"
-                className="ml-1 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-ink-soft hover:bg-bg-secondary hover:text-ink transition-colors disabled:opacity-50"
+                className="ml-1 inline-flex items-center gap-1 rounded-nested px-2 py-1 text-xs text-ink-soft hover:bg-bg-secondary hover:text-ink transition-colors disabled:opacity-50"
               >
                 <RotateCw className={`h-3 w-3 ${loadingSlots ? "animate-spin" : ""}`} />
                 <span className="hidden sm:inline">Refresh</span>
@@ -598,7 +598,7 @@ export function BookingWizard({
             </div>
           </div>
 
-          {/* Slot grid — with best UI/UX for Taken, Passed, and Available */}
+          {/* Slot grid — with concentric radius for Taken, Passed, and Available */}
           {loadingSlots ? (
             <div className="mt-5 flex items-center justify-center py-10 text-sm text-ink-soft">
               <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-accent border-t-transparent inline-block" />
@@ -624,7 +624,7 @@ export function BookingWizard({
                         setSlotTakenAlert(null);
                       }}
                       title={isFull ? "This slot is already booked" : isPassed ? "This time has passed" : undefined}
-                      className={`relative flex h-12 flex-col items-center justify-center rounded-xl transition-all tabular-nums ${isSelected
+                      className={`relative flex h-12 flex-col items-center justify-center rounded-nested transition-all tabular-nums ${isSelected
                         ? "border-2 border-accent bg-accent font-bold text-dark shadow-md scale-[1.01]"
                         : isFull
                           ? "cursor-not-allowed border border-dashed border-red-500/30 bg-red-500/[0.04] text-red-950/40"
@@ -673,7 +673,7 @@ export function BookingWizard({
               )}
             </div>
             <button type="button" onClick={() => setStep(3)} disabled={startMin === null}
-              className="inline-flex items-center justify-center rounded-xl bg-accent px-8 py-3 font-display text-sm uppercase tracking-wider font-bold text-dark shadow-md transition-all hover:opacity-90 active:scale-[0.96] disabled:opacity-40 disabled:cursor-not-allowed shrink-0">
+              className="inline-flex items-center justify-center rounded-nested bg-accent px-8 py-3 font-display text-sm uppercase tracking-wider font-bold text-dark shadow-md transition-all hover:opacity-90 active:scale-[0.96] disabled:opacity-40 disabled:cursor-not-allowed shrink-0">
               Continue →
             </button>
           </div>
@@ -684,7 +684,7 @@ export function BookingWizard({
       {step === 3 && (
         <div className="space-y-6">
           {/* Booking summary banner */}
-          <div className="rounded-2xl border border-ink/10 bg-bg p-5 text-sm shadow-sm">
+          <div className="radius-container-xl border border-ink/10 bg-bg p-5 text-sm shadow-sm">
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ink/10 pb-3.5">
               <div>
                 <p className="font-display text-2xl text-ink tabular-nums">
@@ -698,11 +698,11 @@ export function BookingWizard({
               </div>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-xl bg-bg-secondary/70 p-3">
+              <div className="rounded-nested bg-bg-secondary/70 p-3">
                 <span className="text-ink-soft block text-[11px] font-medium">Due now (Deposit):</span>
                 <span className="font-bold text-ink font-display text-lg tabular-nums">{settings.depositETB} ETB</span>
               </div>
-              <div className="rounded-xl bg-bg-secondary/70 p-3">
+              <div className="rounded-nested bg-bg-secondary/70 p-3">
                 <span className="text-ink-soft block text-[11px] font-medium">Due in person:</span>
                 <span className="font-bold text-ink font-display text-lg tabular-nums">
                   {Math.max(0, (service?.priceETB ?? 800) - settings.depositETB)} ETB
@@ -717,13 +717,13 @@ export function BookingWizard({
               <label className="text-sm font-semibold text-ink" htmlFor="name">Full name *</label>
               <input id="name" name="name" autoComplete="name" value={name}
                 onChange={(e) => setName(e.target.value)} placeholder="Abebe Kebede"
-                className="mt-2 w-full rounded-xl border border-ink/20 bg-bg px-4 py-2.5 text-sm text-ink shadow-sm focus:border-accent focus:outline-none" />
+                className="mt-2 w-full rounded-nested border border-ink/20 bg-bg px-4 py-2.5 text-sm text-ink shadow-sm focus:border-accent focus:outline-none" />
             </div>
             <div>
               <label className="text-sm font-semibold text-ink" htmlFor="phone">Phone *</label>
               <input id="phone" type="tel" name="tel" autoComplete="tel" inputMode="tel" value={phone}
                 onChange={(e) => setPhone(e.target.value)} placeholder="+251 9xx xxx xxx"
-                className="mt-2 w-full rounded-xl border border-ink/20 bg-bg px-4 py-2.5 text-sm text-ink shadow-sm focus:border-accent focus:outline-none" />
+                className="mt-2 w-full rounded-nested border border-ink/20 bg-bg px-4 py-2.5 text-sm text-ink shadow-sm focus:border-accent focus:outline-none" />
             </div>
           </div>
 
@@ -738,7 +738,7 @@ export function BookingWizard({
                 const isSelected = paymentMethod === p.id;
                 return (
                   <button key={p.id} type="button" onClick={() => setPaymentMethod(p.id)}
-                    className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition-all ${isSelected ? "border-accent bg-bg ring-2 ring-accent/30 shadow-sm" : "border-ink/15 bg-bg/50 hover:border-ink/30 text-ink-soft hover:text-ink"
+                    className={`flex flex-col items-start rounded-nested border p-3.5 text-left transition-all ${isSelected ? "border-accent bg-bg ring-2 ring-accent/30 shadow-sm" : "border-ink/15 bg-bg/50 hover:border-ink/30 text-ink-soft hover:text-ink"
                       }`}>
                     <div className="flex items-center justify-between w-full">
                       <span className={`text-xs font-bold ${isSelected ? "text-ink" : "text-ink-soft"}`}>{p.label}</span>
@@ -753,7 +753,7 @@ export function BookingWizard({
             </div>
 
             {/* Receipt upload */}
-            <div className="mt-4 rounded-xl border border-ink/20 bg-bg p-5 shadow-sm">
+            <div className="radius-container-xl mt-4 border border-ink/20 bg-bg p-5 shadow-sm">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-bold text-ink">
                   Payment Receipt <span className="text-red-600">* (Required)</span>
@@ -764,7 +764,7 @@ export function BookingWizard({
                 Send <strong className="text-ink">{settings.depositETB} ETB</strong> to our{" "}
                 <strong className="text-ink">{paymentMethod === "telebirr" ? "Telebirr" : (settings.bankName || "Bank")}</strong> account then upload your receipt:
               </p>
-              <div className="mt-2.5 rounded-lg bg-bg-secondary p-3 text-xs border border-ink/10">
+              <div className="mt-2.5 rounded-nested bg-bg-secondary p-3 text-xs border border-ink/10">
                 {paymentMethod === "telebirr" ? (
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-ink-soft block">Telebirr Account</span>
@@ -779,7 +779,7 @@ export function BookingWizard({
               </div>
               <input type="file" required accept="image/jpeg,image/png,image/webp"
                 onChange={(e) => onFile(e.target.files?.[0] ?? null)}
-                className="mt-3 block w-full text-sm text-ink-soft file:mr-4 file:rounded-lg file:border-0 file:bg-dark file:px-4 file:py-2.5 file:text-xs file:font-semibold file:text-bg hover:file:opacity-85 file:cursor-pointer cursor-pointer" />
+                className="mt-3 block w-full text-sm text-ink-soft file:mr-4 file:rounded-nested file:border-0 file:bg-dark file:px-4 file:py-2.5 file:text-xs file:font-semibold file:text-bg hover:file:opacity-85 file:cursor-pointer cursor-pointer" />
               {uploading && (
                 <p className="mt-2 text-xs text-ink-soft flex items-center gap-1.5 animate-pulse">
                   <span className="h-3 w-3 rounded-full border-2 border-accent border-t-transparent animate-spin" />
@@ -816,7 +816,7 @@ export function BookingWizard({
                 </div>
                 <textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
                   placeholder="Skin fade preference, reference photo, allergies…"
-                  className="mt-2 w-full rounded-xl border border-ink/20 bg-bg px-4 py-2 text-sm text-ink shadow-sm focus:border-accent focus:outline-none" />
+                  className="mt-2 w-full rounded-nested border border-ink/20 bg-bg px-4 py-2 text-sm text-ink shadow-sm focus:border-accent focus:outline-none" />
               </div>
             )}
           </div>
@@ -850,7 +850,7 @@ export function BookingWizard({
                 setStep(2);
               }}
               disabled={!barberId}
-              className="rounded-xl bg-dark px-8 py-3 text-sm font-semibold text-bg hover:opacity-85 active:scale-[0.96] disabled:opacity-40 transition-all"
+              className="rounded-nested bg-dark px-8 py-3 text-sm font-semibold text-bg hover:opacity-85 active:scale-[0.96] disabled:opacity-40 transition-all"
             >
               Continue →
             </button>
@@ -860,13 +860,13 @@ export function BookingWizard({
       {step > 1 && (
         <div className="mt-10 flex items-center justify-between border-t border-ink/10 pt-6">
           <button type="button" onClick={() => setStep((s) => Math.max(1, s - 1) as Step)}
-            className="rounded-xl px-5 py-3 text-sm font-medium text-ink-soft hover:text-ink transition-all active:scale-[0.96]">
+            className="rounded-nested px-5 py-3 text-sm font-medium text-ink-soft hover:text-ink transition-all active:scale-[0.96]">
             ← Back
           </button>
           {step === 3 && (
             <button type="button" onClick={submit}
               disabled={pending || !name.trim() || !phone.trim() || !proofUrl || uploading}
-              className="rounded-xl bg-accent px-8 py-3 font-display text-base tracking-wider uppercase font-semibold text-dark shadow-sm hover:opacity-90 active:scale-[0.96] disabled:opacity-40 transition-all">
+              className="rounded-nested bg-accent px-8 py-3 font-display text-base tracking-wider uppercase font-semibold text-dark shadow-sm hover:opacity-90 active:scale-[0.96] disabled:opacity-40 transition-all">
               {pending ? "Booking…" : uploading ? "Uploading…" : !proofUrl ? "Upload Receipt to Confirm" : `Confirm Booking (${settings.depositETB} ETB)`}
             </button>
           )}

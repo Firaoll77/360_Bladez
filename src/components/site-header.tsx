@@ -101,7 +101,7 @@ export function SiteHeader() {
 
       {/* Mobile menu */}
       {open && (
-        <nav className="mx-4 mt-2 flex flex-col rounded-lg border border-white/15 bg-[#121212]/98 p-4 shadow-[0_12px_32px_rgba(0,0,0,0.7)] backdrop-blur-xl md:hidden">
+        <nav className="radius-container-xl mx-4 mt-2 flex flex-col border border-white/15 bg-[#121212]/98 p-4 shadow-[0_12px_32px_rgba(0,0,0,0.7)] backdrop-blur-xl md:hidden">
           {links.map((l) => {
             const active = pathname === l.href.split("#")[0];
             return (
@@ -109,7 +109,7 @@ export function SiteHeader() {
                 key={l.href}
                 href={l.href}
                 onClick={() => setOpen(false)}
-                className={`rounded-md px-4 py-3 text-base font-medium transition-colors ${
+                className={`rounded-nested px-4 py-3 text-base font-medium transition-colors ${
                   active
                     ? "bg-white/10 text-accent font-semibold"
                     : "text-white/85 hover:bg-white/5 hover:text-white"

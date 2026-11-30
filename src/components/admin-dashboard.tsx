@@ -707,7 +707,7 @@ export function AdminDashboard({
                 return (
                   <div
                     key={a.id}
-                    className="flex flex-col justify-between rounded-2xl border border-ink/10 bg-bg-secondary p-5 shadow-[var(--shadow-card)] transition-all hover:border-ink/25 hover:shadow-md"
+                    className="radius-container-xl flex flex-col justify-between border border-ink/10 bg-bg-secondary p-5 shadow-[var(--shadow-card)] transition-all hover:border-ink/25 hover:shadow-md"
                   >
                     <div>
                       {/* Card Top: Date/Time + Status */}
@@ -730,7 +730,7 @@ export function AdminDashboard({
                           value={a.status}
                           disabled={pending}
                           onChange={(e) => setStatus(a.id, e.target.value)}
-                          className={`rounded-lg border px-2.5 py-1 text-xs font-semibold capitalize cursor-pointer focus:outline-none flex-shrink-0 ${statusStyles}`}
+                          className={`rounded-nested border px-2.5 py-1 text-xs font-semibold capitalize cursor-pointer focus:outline-none flex-shrink-0 ${statusStyles}`}
                         >
                           {STATUSES.map((s) => (
                             <option key={s} value={s}>{s}</option>
@@ -755,13 +755,13 @@ export function AdminDashboard({
                         <p className="font-display text-lg text-accent tabular-nums">
                           {((a.amountETB ?? settingsState?.depositETB) || 400).toLocaleString()} ETB
                         </p>
-                        <span className="inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-ink/10 text-ink-soft">
+                        <span className="inline-block rounded-nested px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-ink/10 text-ink-soft">
                           {a.paymentMethod ?? "cash"}
                         </span>
                       </div>
 
                       {/* Barber */}
-                      <div className="mt-3 flex items-center gap-2.5 rounded-xl bg-bg/60 px-3 py-2 text-xs">
+                      <div className="mt-3 flex items-center gap-2.5 rounded-nested bg-bg/60 px-3 py-2 text-xs">
                         <div className="relative h-7 w-7 flex-shrink-0 overflow-hidden rounded-full ring-1 ring-accent/40 bg-dark">
                           <Image src={barberPhoto} alt={a.barber.name} fill sizes="28px" className="object-cover" />
                         </div>
@@ -771,7 +771,7 @@ export function AdminDashboard({
 
                       {/* Note */}
                       {a.notes && (
-                        <div className="mt-3 rounded-lg border border-ink/10 bg-bg p-2.5 text-xs text-ink-soft italic">
+                        <div className="mt-3 rounded-nested border border-ink/10 bg-bg p-2.5 text-xs text-ink-soft italic">
                           <span className="font-semibold not-italic text-ink text-[11px]">Note: </span>
                           &ldquo;{a.notes}&rdquo;
                         </div>
@@ -799,7 +799,7 @@ export function AdminDashboard({
                             type="button"
                             disabled={pending}
                             onClick={() => setStatus(a.id, "confirmed")}
-                            className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-[0.97] disabled:opacity-40"
+                            className="flex-1 rounded-nested bg-emerald-600 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-[0.97] disabled:opacity-40"
                           >
                             Confirm
                           </button>
@@ -807,7 +807,7 @@ export function AdminDashboard({
                             type="button"
                             disabled={pending}
                             onClick={() => handleRejectAppointment(a.id, a.customerName)}
-                            className="flex-1 rounded-xl border border-red-400/40 py-2.5 text-sm font-semibold text-red-600 transition-all hover:bg-red-500/10 active:scale-[0.97] disabled:opacity-40"
+                            className="flex-1 rounded-nested border border-red-400/40 py-2.5 text-sm font-semibold text-red-600 transition-all hover:bg-red-500/10 active:scale-[0.97] disabled:opacity-40"
                           >
                             Reject
                           </button>
@@ -869,7 +869,7 @@ export function AdminDashboard({
                 return (
                   <div
                     key={b.id}
-                    className={`flex flex-col justify-between rounded-2xl border p-5 transition-shadow shadow-[var(--shadow-card)] ${b.active
+                    className={`radius-container-xl flex flex-col justify-between border p-5 transition-shadow shadow-[var(--shadow-card)] ${b.active
                       ? "border-ink/10 bg-bg-secondary hover:border-ink/20"
                       : "border-ink/10 bg-bg/50 opacity-75"
                       }`}
@@ -887,7 +887,7 @@ export function AdminDashboard({
                           />
                         </div>
                         <span
-                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ${b.active
+                          className={`rounded-nested px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ${b.active
                             ? "bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/20"
                             : "bg-ink/10 text-ink-soft border border-ink/10"
                             }`}
@@ -920,7 +920,7 @@ export function AdminDashboard({
                         type="button"
                         disabled={pending}
                         onClick={() => handleOpenEdit(b)}
-                        className="rounded-lg border border-ink/20 px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink hover:bg-ink/5"
+                        className="rounded-nested border border-ink/20 px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink hover:bg-ink/5"
                       >
                         Edit Details & Photo
                       </button>
@@ -928,7 +928,7 @@ export function AdminDashboard({
                         type="button"
                         disabled={pending}
                         onClick={() => setSchedulingBarber(b)}
-                        className="rounded-lg border border-accent/40 px-3 py-1.5 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent/5 flex items-center gap-1.5"
+                        className="rounded-nested border border-accent/40 px-3 py-1.5 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent/5 flex items-center gap-1.5"
                       >
                         <CalendarDays className="h-3.5 w-3.5" />
                         Schedule
@@ -940,7 +940,7 @@ export function AdminDashboard({
                           disabled={pending}
                           onClick={() => handleToggleActive(b)}
                           title={b.active ? "Deactivate barber" : "Activate barber"}
-                          className="rounded-lg border border-ink/15 px-2.5 py-1.5 text-xs font-medium text-ink-soft hover:border-ink/40 hover:text-ink transition-colors"
+                          className="rounded-nested border border-ink/15 px-2.5 py-1.5 text-xs font-medium text-ink-soft hover:border-ink/40 hover:text-ink transition-colors"
                         >
                           {b.active ? "Deactivate" : "Activate"}
                         </button>
@@ -950,7 +950,7 @@ export function AdminDashboard({
                           disabled={pending}
                           onClick={() => handleDelete(b)}
                           title="Delete or soft-delete barber"
-                          className="rounded-lg border border-red-500/20 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-500/10 hover:border-red-500/40 transition-colors"
+                          className="rounded-nested border border-red-500/20 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-500/10 hover:border-red-500/40 transition-colors"
                         >
                           Remove
                         </button>
@@ -989,10 +989,10 @@ export function AdminDashboard({
             {/* Grid of Settings Cards */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               {/* Card 1: Booking Deposit */}
-              <div className="rounded-2xl border border-ink/15 bg-bg p-5 shadow-sm flex flex-col justify-between">
+              <div className="radius-container-2xl border border-ink/15 bg-bg p-5 shadow-sm flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-3 border-b border-ink/10 pb-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-nested bg-accent/15 text-accent">
                       <CreditCard className="h-5 w-5" />
                     </div>
                     <div>
@@ -1008,7 +1008,7 @@ export function AdminDashboard({
                       <label htmlFor="setting-deposit" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
                         Deposit Amount (ETB)
                       </label>
-                      <div className="mt-1.5 flex items-center rounded-xl border border-ink/15 bg-bg-secondary focus-within:border-accent focus-within:ring-1 focus-within:ring-accent transition-all overflow-hidden">
+                      <div className="mt-1.5 flex items-center rounded-nested border border-ink/15 bg-bg-secondary focus-within:border-accent focus-within:ring-1 focus-within:ring-accent transition-all overflow-hidden">
                         <input
                           id="setting-deposit"
                           type="number"
@@ -1033,17 +1033,17 @@ export function AdminDashboard({
                   </div>
                 </div>
 
-                <div className="mt-5 rounded-xl bg-ink/5 p-3 text-xs text-ink-soft">
+                <div className="mt-5 rounded-nested bg-ink/5 p-3 text-xs text-ink-soft">
                   <span className="font-semibold text-ink">Note: </span>
                   Updating this amount takes effect immediately for all subsequent customer bookings and shows across the booking wizard and receipt screens.
                 </div>
               </div>
 
               {/* Card 2: Telebirr Payment */}
-              <div className="rounded-2xl border border-ink/15 bg-bg p-5 shadow-sm flex flex-col justify-between">
+              <div className="radius-container-2xl border border-ink/15 bg-bg p-5 shadow-sm flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-3 border-b border-ink/10 pb-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-nested bg-accent/15 text-accent">
                       <Phone className="h-5 w-5" />
                     </div>
                     <div>
@@ -1069,7 +1069,7 @@ export function AdminDashboard({
                             telebirrNumber: e.target.value,
                           }))
                         }
-                        className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                        className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
                         placeholder="0911234567"
                       />
                     </div>
@@ -1088,23 +1088,23 @@ export function AdminDashboard({
                             telebirrName: e.target.value,
                           }))
                         }
-                        className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                        className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
                         placeholder="360°_BLADEZ / Dawit"
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-5 rounded-xl bg-ink/5 p-3 text-xs text-ink-soft">
+                <div className="mt-5 rounded-nested bg-ink/5 p-3 text-xs text-ink-soft">
                   Clients are provided a 1-tap copy button for this number and instruction to transfer the exact deposit.
                 </div>
               </div>
 
               {/* Card 3: Bank Transfer Account */}
-              <div className="rounded-2xl border border-ink/15 bg-bg p-5 shadow-sm flex flex-col justify-between">
+              <div className="radius-container-2xl border border-ink/15 bg-bg p-5 shadow-sm flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-3 border-b border-ink/10 pb-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-nested bg-accent/15 text-accent">
                       <Building2 className="h-5 w-5" />
                     </div>
                     <div>
@@ -1132,7 +1132,7 @@ export function AdminDashboard({
                             bankName: e.target.value,
                           }))
                         }
-                        className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                        className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
                         placeholder="e.g. Commercial Bank of Ethiopia (CBE), Awash Bank, etc."
                       />
                     </div>
@@ -1151,7 +1151,7 @@ export function AdminDashboard({
                             cbeAccount: e.target.value,
                           }))
                         }
-                        className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all font-mono"
+                        className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all font-mono"
                         placeholder="1000123456789"
                       />
                     </div>
@@ -1170,23 +1170,23 @@ export function AdminDashboard({
                             cbeName: e.target.value,
                           }))
                         }
-                        className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                        className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
                         placeholder="360°_BLADEZ BARBERSHOP"
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-5 rounded-xl bg-ink/5 p-3 text-xs text-ink-soft">
+                <div className="mt-5 rounded-nested bg-ink/5 p-3 text-xs text-ink-soft">
                   Customers can copy this account number directly from the booking checkout modal.
                 </div>
               </div>
 
               {/* Card 4: Studio Contact & Location */}
-              <div className="rounded-2xl border border-ink/15 bg-bg p-5 shadow-sm flex flex-col justify-between">
+              <div className="radius-container-2xl border border-ink/15 bg-bg p-5 shadow-sm flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-3 border-b border-ink/10 pb-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-nested bg-accent/15 text-accent">
                       <MapPin className="h-5 w-5" />
                     </div>
                     <div>
@@ -1213,7 +1213,7 @@ export function AdminDashboard({
                               phone: e.target.value,
                             }))
                           }
-                          className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                          className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
                           placeholder="+251 91 123 4567"
                         />
                       </div>
@@ -1232,7 +1232,7 @@ export function AdminDashboard({
                               email: e.target.value,
                             }))
                           }
-                          className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                          className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
                           placeholder="info@360bladez.com"
                         />
                       </div>
@@ -1252,7 +1252,7 @@ export function AdminDashboard({
                             addressStreet: e.target.value,
                           }))
                         }
-                        className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                        className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
                         placeholder="Bole Medhanialem, Cameroon St."
                       />
                     </div>
@@ -1272,7 +1272,7 @@ export function AdminDashboard({
                               addressSuite: e.target.value,
                             }))
                           }
-                          className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                          className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
                           placeholder="Atlas Mall, 2nd Floor, Suite 204"
                         />
                       </div>
@@ -1291,7 +1291,7 @@ export function AdminDashboard({
                               addressCity: e.target.value,
                             }))
                           }
-                          className="mt-1.5 w-full rounded-xl border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                          className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
                           placeholder="Addis Ababa, Ethiopia"
                         />
                       </div>
@@ -1299,7 +1299,7 @@ export function AdminDashboard({
                   </div>
                 </div>
 
-                <div className="mt-5 rounded-xl bg-ink/5 p-3 text-xs text-ink-soft">
+                <div className="mt-5 rounded-nested bg-ink/5 p-3 text-xs text-ink-soft">
                   Changes to contact and address are instantly reflected on the homepage &amp; customer booking pages.
                 </div>
               </div>
@@ -1317,7 +1317,7 @@ export function AdminDashboard({
           onClick={() => setPreviewProofUrl(null)}
         >
           <div
-            className="relative max-w-xl max-h-[85vh] w-full rounded-2xl border border-ink/20 bg-bg p-5 shadow-2xl overflow-hidden flex flex-col"
+            className="radius-container-2xl relative max-w-xl max-h-[85vh] w-full border border-ink/20 bg-bg p-5 shadow-2xl overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-ink/10 pb-3">
@@ -1331,7 +1331,7 @@ export function AdminDashboard({
               </button>
             </div>
 
-            <div className="relative mt-4 flex-1 min-h-[350px] w-full overflow-hidden rounded-lg bg-black/5">
+            <div className="relative mt-4 flex-1 min-h-[350px] w-full overflow-hidden rounded-nested bg-black/5">
               <Image
                 src={previewProofUrl}
                 alt="Payment receipt proof"
@@ -1353,7 +1353,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={() => setPreviewProofUrl(null)}
-                className="rounded-lg border border-ink/20 px-4 py-1.5 font-medium text-ink hover:border-ink"
+                className="rounded-nested border border-ink/20 px-4 py-1.5 font-medium text-ink hover:border-ink"
               >
                 Close
               </button>
@@ -1495,7 +1495,7 @@ function BarberModal({ barber, onClose, onSuccess }: BarberModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg rounded-2xl border border-ink/15 bg-bg p-6 shadow-2xl">
+      <div className="radius-container-2xl relative w-full max-w-lg border border-ink/15 bg-bg p-6 shadow-2xl">
         <div className="flex items-center justify-between border-b border-ink/10 pb-4">
           <h2 className="font-display text-2xl text-ink">
             {isEditing ? `Edit Barber: ${barber?.name}` : "Add New Barber"}
@@ -1510,7 +1510,7 @@ function BarberModal({ barber, onClose, onSuccess }: BarberModalProps) {
         </div>
 
         {error && (
-          <div className="mt-4 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-300">
+          <div className="mt-4 rounded-nested border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-300">
             {error}
           </div>
         )}
@@ -1545,7 +1545,7 @@ function BarberModal({ barber, onClose, onSuccess }: BarberModalProps) {
                     type="button"
                     disabled={uploading}
                     onClick={() => fileInputRef.current?.click()}
-                    className="rounded-lg border border-ink/20 bg-bg-secondary px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink hover:bg-ink/5"
+                    className="rounded-nested border border-ink/20 bg-bg-secondary px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink hover:bg-ink/5"
                   >
                     {uploading ? "Uploading..." : "Upload New Photo"}
                   </button>
@@ -1573,7 +1573,7 @@ function BarberModal({ barber, onClose, onSuccess }: BarberModalProps) {
                 value={photoUrl}
                 onChange={(e) => setPhotoUrl(e.target.value)}
                 placeholder="/barbers/kaleb.jpg or https://..."
-                className="mt-1 w-full rounded-lg border border-ink/15 bg-bg px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+                className="mt-1 w-full rounded-nested border border-ink/15 bg-bg px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
               />
             </div>
           </div>
@@ -1591,7 +1591,7 @@ function BarberModal({ barber, onClose, onSuccess }: BarberModalProps) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Abel K."
-              className="mt-1.5 w-full rounded-lg border border-ink/15 bg-bg px-3.5 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+              className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg px-3.5 py-2 text-sm text-ink focus:border-accent focus:outline-none"
             />
           </div>
 
@@ -1605,7 +1605,7 @@ function BarberModal({ barber, onClose, onSuccess }: BarberModalProps) {
               value={specialty}
               onChange={(e) => setSpecialty(e.target.value)}
               placeholder="e.g. Fades & Design, Classic Cuts, Beard Sculpt"
-              className="mt-1.5 w-full rounded-lg border border-ink/15 bg-bg px-3.5 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+              className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg px-3.5 py-2 text-sm text-ink focus:border-accent focus:outline-none"
             />
           </div>
 
@@ -1619,7 +1619,7 @@ function BarberModal({ barber, onClose, onSuccess }: BarberModalProps) {
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               placeholder="Short bio or background (optional)"
-              className="mt-1.5 w-full rounded-lg border border-ink/15 bg-bg px-3.5 py-2 text-sm text-ink focus:border-accent focus:outline-none resize-none"
+              className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg px-3.5 py-2 text-sm text-ink focus:border-accent focus:outline-none resize-none"
             />
           </div>
 
@@ -1644,14 +1644,14 @@ function BarberModal({ barber, onClose, onSuccess }: BarberModalProps) {
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="rounded-lg border border-ink/20 px-4 py-2 text-xs font-medium text-ink hover:border-ink"
+              className="rounded-nested border border-ink/20 px-4 py-2 text-xs font-medium text-ink hover:border-ink"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting || uploading}
-              className="rounded-lg bg-accent px-5 py-2 font-display text-sm tracking-wider uppercase text-dark transition-all hover:brightness-110 disabled:opacity-50"
+              className="rounded-nested bg-accent px-5 py-2 font-display text-sm tracking-wider uppercase text-dark transition-all hover:brightness-110 disabled:opacity-50"
             >
               {submitting ? "Saving..." : isEditing ? "Save Changes" : "Add Barber"}
             </button>
@@ -1687,7 +1687,7 @@ function SystemConfirmModal({
       onClick={onCancel}
     >
       <div
-        className="relative w-full max-w-md rounded-2xl border border-ink/15 bg-bg p-6 shadow-2xl animate-in zoom-in-95 duration-150"
+        className="radius-container-2xl relative w-full max-w-md border border-ink/15 bg-bg p-6 shadow-2xl animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start gap-4">
@@ -1714,14 +1714,14 @@ function SystemConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg border border-ink/20 px-4 py-2 text-xs font-medium text-ink hover:border-ink transition-colors"
+            className="rounded-nested border border-ink/20 px-4 py-2 text-xs font-medium text-ink hover:border-ink transition-colors"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className={`rounded-lg px-4 py-2 text-xs font-semibold uppercase tracking-wider transition-all shadow-sm ${confirmVariant === "danger"
+            className={`rounded-nested px-4 py-2 text-xs font-semibold uppercase tracking-wider transition-all shadow-sm ${confirmVariant === "danger"
               ? "bg-red-600 text-white hover:bg-red-700 active:scale-95"
               : "bg-accent text-dark hover:brightness-110 active:scale-95"
               }`}
@@ -1847,7 +1847,7 @@ function BarberScheduleModal({ barber, onClose, onSuccess }: BarberScheduleModal
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-ink/15 bg-bg shadow-2xl"
+        className="radius-container-2xl w-full max-w-lg border border-ink/15 bg-bg shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -1856,7 +1856,7 @@ function BarberScheduleModal({ barber, onClose, onSuccess }: BarberScheduleModal
             <h2 className="font-display text-2xl text-ink">{barber.name} — Schedule</h2>
             <p className="text-xs text-ink-soft mt-0.5">Click a day to toggle availability. No entry = fully available by default.</p>
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-ink-soft hover:bg-ink/10 hover:text-ink">
+          <button type="button" onClick={onClose} className="rounded-nested p-1.5 text-ink-soft hover:bg-ink/10 hover:text-ink">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -1864,12 +1864,12 @@ function BarberScheduleModal({ barber, onClose, onSuccess }: BarberScheduleModal
         {/* Week navigation */}
         <div className="flex items-center justify-between px-6 py-3 border-b border-ink/10">
           <button type="button" onClick={() => setWeekOffset((w) => Math.max(0, w - 1))} disabled={weekOffset === 0}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-ink/15 text-ink disabled:opacity-30">
+            className="flex h-8 w-8 items-center justify-center rounded-nested border border-ink/15 text-ink disabled:opacity-30">
             <ChevronLeft className="h-4 w-4" />
           </button>
           <span className="text-sm font-semibold text-ink">{weekLabel}</span>
           <button type="button" onClick={() => setWeekOffset((w) => w + 1)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-ink/15 text-ink">
+            className="flex h-8 w-8 items-center justify-center rounded-nested border border-ink/15 text-ink">
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
@@ -1897,7 +1897,7 @@ function BarberScheduleModal({ barber, onClose, onSuccess }: BarberScheduleModal
                     type="button"
                     disabled={pending || isPast}
                     onClick={() => toggleDay(dtStr)}
-                    className={`flex flex-col items-center rounded-xl py-3 px-1 text-center transition-all border ${isPast
+                    className={`flex flex-col items-center rounded-nested py-3 px-1 text-center transition-all border ${isPast
                       ? "opacity-30 cursor-not-allowed border-ink/10 bg-bg-secondary"
                       : isScheduled && entry
                         ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20"
@@ -1928,11 +1928,11 @@ function BarberScheduleModal({ barber, onClose, onSuccess }: BarberScheduleModal
         {/* Footer */}
         <div className="flex items-center justify-between border-t border-ink/10 px-6 py-4">
           <button type="button" onClick={handleCopyWeek} disabled={pending}
-            className="rounded-lg border border-ink/20 px-4 py-2 text-xs font-semibold text-ink hover:border-ink/40 disabled:opacity-40 transition-colors">
+            className="rounded-nested border border-ink/20 px-4 py-2 text-xs font-semibold text-ink hover:border-ink/40 disabled:opacity-40 transition-colors">
             Copy week → next
           </button>
           <button type="button" onClick={onClose}
-            className="rounded-lg bg-dark px-5 py-2 text-xs font-semibold text-bg hover:opacity-85 transition-opacity">
+            className="rounded-nested bg-dark px-5 py-2 text-xs font-semibold text-bg hover:opacity-85 transition-opacity">
             Done
           </button>
         </div>

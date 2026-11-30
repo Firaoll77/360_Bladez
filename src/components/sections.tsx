@@ -39,7 +39,7 @@ export function BarbersSection({ barbers }: { barbers: Barber[] }) {
           {barbers.map((b) => (
             <article
               key={b.id}
-              className="rounded-lg border border-ink/10 bg-bg-secondary p-8"
+              className="radius-container-xl border border-ink/10 bg-bg-secondary p-6"
             >
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-dark font-display text-xl text-accent">
                 {b.name
@@ -142,7 +142,7 @@ export function HoursSection({
           {/* Two-Column Grid */}
           <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-2 items-stretch">
             {/* Column 1: Opening Hours Card */}
-            <div className="flex flex-col justify-between rounded-2xl border border-ink/10 bg-white p-6 sm:p-8 shadow-[var(--shadow-card)]">
+            <div className="radius-container-2xl flex flex-col justify-between border border-ink/10 bg-white p-6 sm:p-8 shadow-[var(--shadow-card)]">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 pb-5">
                   <h3 className="font-display text-2xl text-ink tracking-wide">
@@ -157,7 +157,7 @@ export function HoursSection({
                     return (
                       <li
                         key={row.day}
-                        className={`flex items-center justify-between py-3.5 first:pt-4 ${isToday ? "rounded-lg px-3 -mx-3 bg-accent/10" : ""
+                        className={`flex items-center justify-between py-3.5 first:pt-4 ${isToday ? "rounded-nested px-3 -mx-3 bg-accent/10" : ""
                           }`}
                       >
                         <span className={`font-semibold ${isToday ? "text-accent" : "text-ink"}`}>
@@ -187,7 +187,7 @@ export function HoursSection({
             {/* Column 2: Map & Contact Info */}
             <div className="flex flex-col gap-6">
               {/* Map (footer overlay cropped cleanly via wrapper overflow-hidden) */}
-              <div className="relative h-[280px] sm:h-[300px] w-full overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-[var(--shadow-card)]">
+              <div className="radius-container-2xl relative h-[280px] sm:h-[300px] w-full overflow-hidden border border-ink/10 bg-white shadow-[var(--shadow-card)]">
                 <iframe
                   className="absolute -top-1 left-0 w-full h-[calc(100%+45px)] border-0"
                   loading="lazy"
@@ -198,11 +198,11 @@ export function HoursSection({
               </div>
 
               {/* Contact Card */}
-              <div className="flex flex-1 flex-col justify-between rounded-2xl border border-ink/10 bg-white p-6 sm:p-8 shadow-[var(--shadow-card)]">
+              <div className="radius-container-2xl flex flex-1 flex-col justify-between border border-ink/10 bg-white p-6 sm:p-8 shadow-[var(--shadow-card)]">
                 <ul className="space-y-4">
                   {/* Address */}
                   <li className="flex items-start gap-3.5">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-nested bg-accent/15 text-accent">
                       <MapPin size={20} />
                     </span>
                     <address className="not-italic text-sm">
@@ -214,7 +214,7 @@ export function HoursSection({
 
                   {/* Phone */}
                   <li className="flex items-center gap-3.5">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-nested bg-accent/15 text-accent">
                       <Phone size={20} />
                     </span>
                     <a
@@ -227,7 +227,7 @@ export function HoursSection({
 
                   {/* Email */}
                   <li className="flex items-center gap-3.5">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-nested bg-accent/15 text-accent">
                       <Mail size={20} />
                     </span>
                     <a
@@ -243,7 +243,7 @@ export function HoursSection({
                 <div className="mt-6 flex flex-col sm:flex-row gap-3">
                   {/* Google Maps Directions */}
                   <a
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-3 font-display text-base uppercase tracking-wider font-semibold text-dark shadow-sm transition-all duration-200 hover:opacity-90 active:scale-[0.98]"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-nested bg-accent px-4 py-3 font-display text-base uppercase tracking-wider font-semibold text-dark shadow-sm transition-all duration-200 hover:opacity-90 active:scale-[0.98]"
                     href="https://www.google.com/maps/search/?api=1&query=Friendship+Business+Center+Bole+Road+Addis+Ababa"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -253,7 +253,7 @@ export function HoursSection({
 
                   {/* Call Studio */}
                   <a
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-ink/20 bg-transparent px-4 py-3 font-display text-base uppercase tracking-wider font-semibold text-ink transition-all duration-200 hover:border-ink active:scale-[0.98]"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-nested border border-ink/20 bg-transparent px-4 py-3 font-display text-base uppercase tracking-wider font-semibold text-ink transition-all duration-200 hover:border-ink active:scale-[0.98]"
                     href={`tel:${settings.phone.replace(/\s+/g, "")}`}
                   >
                     <span>Call Studio</span>
