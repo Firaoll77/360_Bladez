@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { isAdmin, fetchAllAppointments, fetchAllBarbersAdmin, fetchShopSettings } from "@/lib/actions";
+import { getManagementSession, fetchAllAppointments, fetchAllBarbersAdmin, fetchShopSettings } from "@/lib/actions";
 import { AdminLogin } from "@/components/admin-login";
 import { AdminDashboard } from "@/components/admin-dashboard";
 
@@ -15,7 +15,8 @@ export const metadata: Metadata = {
 };
 
 export default async function ManagementPage() {
-  if (!(await isAdmin())) {
+  const session = await getManagementSession();
+  if (!session) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-bg px-6">
         <div className="w-full max-w-sm">
@@ -43,6 +44,7 @@ export default async function ManagementPage() {
         appointments={appointments}
         barbers={barbers}
         initialSettings={settings}
+        session={session}
       />
     </div>
   );

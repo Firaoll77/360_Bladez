@@ -18,14 +18,23 @@ model Service {
 }
 
 model Barber {
-  id           String              @id @default(cuid())
-  name         String
-  specialty    String              @default("Master Barber")
-  bio          String              @default("")
-  photoUrl     String?
-  active       Boolean             @default(true)
-  appointments Appointment[]
-  schedule     BarberSchedule[]
+  id              String           @id @default(cuid())
+  name            String
+  specialty       String           @default("Master Barber")
+  bio             String           @default("")
+  photoUrl        String?
+  active            Boolean          @default(true)
+  accessCode        String?          @unique
+  maxBookingsPerDay Int?
+  depositETB        Float?
+  telebirrNumber  String?
+  telebirrName    String?
+  bankName        String?
+  bankAccount     String?
+  bankAccountName String?
+  paymentMethods  Json?
+  appointments    Appointment[]
+  schedule        BarberSchedule[]
 }
 
 model BarberSchedule {

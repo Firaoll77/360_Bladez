@@ -35,10 +35,23 @@ export async function getBusyIntervals(barberId: string, date: string): Promise<
 /** Available start times for a service with a given barber on a date. */
 export async function getAvailableSlots(serviceId: string, barberId: string, date: string) {
   if (!isValidDateString(date)) return [];
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
-  if (!service || !service.active) return [];
+  const [service, barber] = await Promise.all([
+    prisma.service.findUnique({ where: { id: serviceId } }),
+    prisma.barber.findUnique({
+      where: { id: barberId },
+      select: { active: true, maxBookingsPerDay: true },
+    }),
+  ]);
+  if (!service || !service.active || !barber || !barber.active) return [];
 
   const busy = await getBusyIntervals(barberId, date);
+  if (
+    barber.maxBookingsPerDay != null &&
+    barber.maxBookingsPerDay > 0 &&
+    busy.length >= barber.maxBookingsPerDay
+  ) {
+    return [];
+  }
   const today = todayEat();
   if (date < today) return [];
   // Allow booking up to 60 days ahead.
@@ -116,14 +129,25 @@ export async function createBooking(input: CreateBookingInput): Promise<CreateBo
       if (conflicts.some((c) => intervalsOverlap(candidate, c))) {
         throw new Error("SLOT_TAKEN");
       }
+      if (
+        barber.maxBookingsPerDay != null &&
+        barber.maxBookingsPerDay > 0 &&
+        conflicts.length >= barber.maxBookingsPerDay
+      ) {
+        throw new Error("DAILY_LIMIT_REACHED");
+      }
 
-      // Fetch dynamic prepayment deposit amount from settings
+      // Fetch dynamic prepayment deposit amount (barber-specific first, then shop default)
       let depositAmount = 400;
-      try {
-        const settings = await tx.shopSettings.findUnique({ where: { id: "default" } });
-        if (settings?.depositETB) depositAmount = settings.depositETB;
-      } catch {
-        // Fallback to default 400 ETB
+      if (barber.depositETB != null && barber.depositETB > 0) {
+        depositAmount = barber.depositETB;
+      } else {
+        try {
+          const settings = await tx.shopSettings.findUnique({ where: { id: "default" } });
+          if (settings?.depositETB) depositAmount = settings.depositETB;
+        } catch {
+          // Fallback to default 400 ETB
+        }
       }
 
       return tx.appointment.create({
@@ -150,6 +174,13 @@ export async function createBooking(input: CreateBookingInput): Promise<CreateBo
         error: "Sorry, that slot was just booked by another client. Please select another time.",
         code: "SLOT_TAKEN",
         takenSlot: input.startMin,
+      };
+    }
+    if (err instanceof Error && err.message === "DAILY_LIMIT_REACHED") {
+      return {
+        ok: false,
+        error: `${barber.name} has reached their daily booking limit for this date. Please choose another day.`,
+        code: "UNAVAILABLE",
       };
     }
     if (err instanceof Prisma.PrismaClientKnownRequestError) {

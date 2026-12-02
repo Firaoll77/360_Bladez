@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import type { Barber, Service } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { todayEat, addDays, minutesNowEat } from "@/lib/time";
-import { fetchShopSettings } from "@/lib/actions";
+import { fetchBarbers, fetchShopSettings } from "@/lib/actions";
 import { DEFAULT_SHOP_SETTINGS, type ShopSettingsData } from "@/lib/settings";
 import { BookingWizard } from "@/components/booking-wizard";
+
+type PublicBarber = Omit<Barber, "accessCode">;
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +25,7 @@ const DEFAULT_SERVICES: Service[] = [
   },
 ];
 
-const DEFAULT_BARBERS: Barber[] = [
+const DEFAULT_BARBERS: PublicBarber[] = [
   {
     id: "barber-kaleb-t",
     name: "Kaleb T.",
@@ -31,6 +33,14 @@ const DEFAULT_BARBERS: Barber[] = [
     bio: "Award-winning fade specialist with 8 years behind the chair.",
     photoUrl: "/barbers/kaleb.jpg",
     active: true,
+    maxBookingsPerDay: null,
+    depositETB: null,
+    telebirrNumber: null,
+    telebirrName: null,
+    bankName: null,
+    bankAccount: null,
+    bankAccountName: null,
+    paymentMethods: null,
   },
   {
     id: "barber-yonatan-b",
@@ -39,6 +49,14 @@ const DEFAULT_BARBERS: Barber[] = [
     bio: "Traditional barbering with a modern edge.",
     photoUrl: "/barbers/yonatan.jpg",
     active: true,
+    maxBookingsPerDay: null,
+    depositETB: null,
+    telebirrNumber: null,
+    telebirrName: null,
+    bankName: null,
+    bankAccount: null,
+    bankAccountName: null,
+    paymentMethods: null,
   },
   {
     id: "barber-dawit-m",
@@ -47,6 +65,14 @@ const DEFAULT_BARBERS: Barber[] = [
     bio: "Hot-towel shaves and beard artistry.",
     photoUrl: "/barbers/dawit.jpg",
     active: true,
+    maxBookingsPerDay: null,
+    depositETB: null,
+    telebirrNumber: null,
+    telebirrName: null,
+    bankName: null,
+    bankAccount: null,
+    bankAccountName: null,
+    paymentMethods: null,
   },
   {
     id: "barber-samuel-a",
@@ -55,19 +81,27 @@ const DEFAULT_BARBERS: Barber[] = [
     bio: "Gentle hands, patient spirit — great with kids.",
     photoUrl: "/barbers/samuel.jpg",
     active: true,
+    maxBookingsPerDay: null,
+    depositETB: null,
+    telebirrNumber: null,
+    telebirrName: null,
+    bankName: null,
+    bankAccount: null,
+    bankAccountName: null,
+    paymentMethods: null,
   },
 ];
 
 export default async function BookPage() {
   let services: Service[] = DEFAULT_SERVICES;
-  let barbers: Barber[] = DEFAULT_BARBERS;
+  let barbers: PublicBarber[] = DEFAULT_BARBERS;
   let settings: ShopSettingsData = DEFAULT_SHOP_SETTINGS;
 
   try {
     const [dbSettings, dbServices, dbBarbers] = await Promise.all([
       fetchShopSettings(),
       prisma.service.findMany({ where: { active: true }, orderBy: { priceETB: "asc" } }),
-      prisma.barber.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+      fetchBarbers(),
     ]);
     if (dbSettings) settings = dbSettings;
     if (dbServices.length > 0) services = dbServices;

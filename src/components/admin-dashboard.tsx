@@ -15,12 +15,20 @@ import {
   setBarberDaySchedule,
   deleteBarberDaySchedule,
   copyBarberScheduleWeek,
+  updateBarberDailyLimit,
   updateShopSettings,
   type BarberScheduleEntry,
+  type ManagementSession,
 } from "@/lib/actions";
-import { DEFAULT_SHOP_SETTINGS, type ShopSettingsData } from "@/lib/settings";
+import {
+  DEFAULT_SHOP_SETTINGS,
+  resolveBarberPaymentMethods,
+  type BarberPaymentMethod,
+  type ShopSettingsData,
+} from "@/lib/settings";
 import { formatTime, todayEat, addDays, OPEN_MIN, CLOSE_MIN } from "@/lib/time";
 import { formatEthDate, gregorianToEth } from "@/lib/ethiopian";
+import { toUserFriendlyError } from "@/lib/errors";
 import {
   Calendar,
   Clock,
@@ -38,10 +46,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Settings,
-  Building2,
   CreditCard,
   Save,
   MapPin,
+  Plus,
+  Trash2,
 } from "lucide-react";
 
 export type BarberWithStats = Barber & {
@@ -56,11 +65,15 @@ export function AdminDashboard({
   appointments,
   barbers,
   initialSettings = DEFAULT_SHOP_SETTINGS,
+  session = { role: "admin" },
 }: {
   appointments: Appt[];
   barbers: BarberWithStats[];
   initialSettings?: ShopSettingsData;
+  session?: ManagementSession;
 }) {
+  const isSuperAdmin = session?.role !== "barber";
+  const currentBarber = !isSuperAdmin ? barbers[0] ?? null : null;
   const [activeMenu, setActiveMenu] = useState<"appointments" | "barbers" | "settings">("appointments");
   const [settingsState, setSettingsState] = useState<ShopSettingsData>(() => ({
     ...DEFAULT_SHOP_SETTINGS,
@@ -176,17 +189,24 @@ export function AdminDashboard({
 
   function setStatus(id: string, status: string) {
     startTransition(async () => {
-      const res = await setAppointmentStatus(id, status);
-      if (res.ok) {
-        setFeedback({
-          type: "success",
-          text: `Booking status updated to "${status}".`,
-        });
-        router.refresh();
-      } else {
+      try {
+        const res = await setAppointmentStatus(id, status);
+        if (res.ok) {
+          setFeedback({
+            type: "success",
+            text: `Booking status updated to "${status}".`,
+          });
+          router.refresh();
+        } else {
+          setFeedback({
+            type: "error",
+            text: toUserFriendlyError(res.error, "Could not update the booking status. Please try again."),
+          });
+        }
+      } catch (err) {
         setFeedback({
           type: "error",
-          text: res.error ?? "Failed to update booking status.",
+          text: toUserFriendlyError(err, "Unable to update the booking status right now. Please try again."),
         });
       }
     });
@@ -223,8 +243,11 @@ export function AdminDashboard({
       } else {
         setFeedback({ type: "error", text: res.error || "Failed to save settings." });
       }
-    } catch {
-      setFeedback({ type: "error", text: "Network error saving settings." });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: toUserFriendlyError(err, "Could not save shop settings right now. Please try again."),
+      });
     } finally {
       setSavingSettings(false);
     }
@@ -245,14 +268,24 @@ export function AdminDashboard({
   function handleToggleActive(b: BarberWithStats) {
     startTransition(async () => {
       try {
-        await toggleBarberActive(b.id, !b.active);
+        const res = await toggleBarberActive(b.id, !b.active);
+        if (res.ok) {
+          setFeedback({
+            type: "success",
+            text: `${b.name} is now ${!b.active ? "active and visible for bookings" : "deactivated"}.`,
+          });
+          router.refresh();
+        } else {
+          setFeedback({
+            type: "error",
+            text: toUserFriendlyError(res.error, "Could not update barber status. Please try again."),
+          });
+        }
+      } catch (err) {
         setFeedback({
-          type: "success",
-          text: `${b.name} is now ${!b.active ? "active and visible for bookings" : "deactivated"}.`,
+          type: "error",
+          text: toUserFriendlyError(err, "Could not update barber status right now. Please try again."),
         });
-        router.refresh();
-      } catch {
-        setFeedback({ type: "error", text: "Failed to update barber status." });
       }
     });
   }
@@ -276,10 +309,16 @@ export function AdminDashboard({
               setFeedback({ type: "success", text: res.message });
               router.refresh();
             } else {
-              setFeedback({ type: "error", text: res.error ?? "Failed to delete barber." });
+              setFeedback({
+                type: "error",
+                text: toUserFriendlyError(res.error, "Could not remove this barber. Please try again."),
+              });
             }
-          } catch {
-            setFeedback({ type: "error", text: "Error deleting barber." });
+          } catch (err) {
+            setFeedback({
+              type: "error",
+              text: toUserFriendlyError(err, "Unable to remove this barber right now. Please try again."),
+            });
           }
         });
       },
@@ -312,26 +351,41 @@ export function AdminDashboard({
                 {pendingCount > 0 ? `${pendingCount} new` : appointments.length}
               </span>
             </button>
-            <button
-              type="button"
-              onClick={() => { setActiveMenu("barbers"); setFeedback(null); }}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${activeMenu === "barbers" ? "bg-dark text-bg shadow-sm" : "text-ink-soft hover:bg-ink/5 hover:text-ink"
-                }`}
-            >
-              <span>Barbers</span>
-              <span className={`rounded-full px-1.5 text-[10px] font-bold ${activeMenu === "barbers" ? "bg-accent text-dark" : "bg-ink/10 text-ink"
-                }`}>
-                {barbers.length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setActiveMenu("settings"); setFeedback(null); }}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${activeMenu === "settings" ? "bg-dark text-bg shadow-sm" : "text-ink-soft hover:bg-ink/5 hover:text-ink"
-                }`}
-            >
-              <span>Settings</span>
-            </button>
+            {isSuperAdmin ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => { setActiveMenu("barbers"); setFeedback(null); }}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${activeMenu === "barbers" ? "bg-dark text-bg shadow-sm" : "text-ink-soft hover:bg-ink/5 hover:text-ink"
+                    }`}
+                >
+                  <span>Barbers</span>
+                  <span className={`rounded-full px-1.5 text-[10px] font-bold ${activeMenu === "barbers" ? "bg-accent text-dark" : "bg-ink/10 text-ink"
+                    }`}>
+                    {barbers.length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setActiveMenu("settings"); setFeedback(null); }}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${activeMenu === "settings" ? "bg-dark text-bg shadow-sm" : "text-ink-soft hover:bg-ink/5 hover:text-ink"
+                    }`}
+                >
+                  <span>Settings</span>
+                </button>
+              </>
+            ) : (
+              currentBarber && (
+                <button
+                  type="button"
+                  onClick={() => setSchedulingBarber(currentBarber)}
+                  className="flex items-center gap-1.5 rounded-lg border border-accent/40 px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent/5 transition-all"
+                >
+                  <CalendarDays className="h-3.5 w-3.5" />
+                  <span>My Schedule</span>
+                </button>
+              )
+            )}
           </div>
           <button
             onClick={logout}
@@ -361,10 +415,10 @@ export function AdminDashboard({
               {!sidebarCollapsed && (
                 <div className="overflow-hidden transition-all">
                   <h2 className="font-display text-xl tracking-wider text-ink leading-tight">
-                    360_Bladez
+                    {isSuperAdmin ? "360_Bladez" : (session?.role === "barber" ? session.barberName : "360_Bladez")}
                   </h2>
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">
-                    Admin Portal
+                    {isSuperAdmin ? "Admin Portal" : "Barber Portal"}
                   </p>
                 </div>
               )}
@@ -437,65 +491,86 @@ export function AdminDashboard({
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setActiveMenu("barbers");
-                setFeedback(null);
-              }}
-              title={sidebarCollapsed ? `Manage Barbers (${barbers.length})` : undefined}
-              className={`relative flex items-center rounded-xl transition-all ${sidebarCollapsed
-                ? "justify-center p-3"
-                : "justify-between px-4 py-3"
-                } text-sm font-medium ${activeMenu === "barbers"
-                  ? "bg-dark text-bg shadow-sm"
-                  : "text-ink-soft hover:bg-ink/5 hover:text-ink"
-                }`}
-            >
-              <div className="flex items-center gap-3">
-                <div className="relative">
-                  <Users className="h-5 w-5 flex-shrink-0" />
-                  {sidebarCollapsed && (
-                    <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold text-dark">
+            {isSuperAdmin ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveMenu("barbers");
+                    setFeedback(null);
+                  }}
+                  title={sidebarCollapsed ? `Manage Barbers (${barbers.length})` : undefined}
+                  className={`relative flex items-center rounded-xl transition-all ${sidebarCollapsed
+                    ? "justify-center p-3"
+                    : "justify-between px-4 py-3"
+                    } text-sm font-medium ${activeMenu === "barbers"
+                      ? "bg-dark text-bg shadow-sm"
+                      : "text-ink-soft hover:bg-ink/5 hover:text-ink"
+                    }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="relative">
+                      <Users className="h-5 w-5 flex-shrink-0" />
+                      {sidebarCollapsed && (
+                        <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold text-dark">
+                          {barbers.length}
+                        </span>
+                      )}
+                    </div>
+                    {!sidebarCollapsed && <span>Manage Barbers</span>}
+                  </div>
+
+                  {!sidebarCollapsed && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${activeMenu === "barbers"
+                        ? "bg-accent text-dark font-display"
+                        : "bg-ink/10 text-ink"
+                        }`}
+                    >
                       {barbers.length}
                     </span>
                   )}
-                </div>
-                {!sidebarCollapsed && <span>Manage Barbers</span>}
-              </div>
+                </button>
 
-              {!sidebarCollapsed && (
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${activeMenu === "barbers"
-                    ? "bg-accent text-dark font-display"
-                    : "bg-ink/10 text-ink"
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveMenu("settings");
+                    setFeedback(null);
+                  }}
+                  title={sidebarCollapsed ? "Shop & Payment Settings" : undefined}
+                  className={`relative flex items-center rounded-xl transition-all ${sidebarCollapsed
+                    ? "justify-center p-3"
+                    : "justify-between px-4 py-3"
+                    } text-sm font-medium ${activeMenu === "settings"
+                      ? "bg-dark text-bg shadow-sm"
+                      : "text-ink-soft hover:bg-ink/5 hover:text-ink"
                     }`}
                 >
-                  {barbers.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveMenu("settings");
-                setFeedback(null);
-              }}
-              title={sidebarCollapsed ? "Shop & Payment Settings" : undefined}
-              className={`relative flex items-center rounded-xl transition-all ${sidebarCollapsed
-                ? "justify-center p-3"
-                : "justify-between px-4 py-3"
-                } text-sm font-medium ${activeMenu === "settings"
-                  ? "bg-dark text-bg shadow-sm"
-                  : "text-ink-soft hover:bg-ink/5 hover:text-ink"
-                }`}
-            >
-              <div className="flex items-center gap-3">
-                <Settings className="h-5 w-5 flex-shrink-0" />
-                {!sidebarCollapsed && <span>Settings</span>}
-              </div>
-            </button>
+                  <div className="flex items-center gap-3">
+                    <Settings className="h-5 w-5 flex-shrink-0" />
+                    {!sidebarCollapsed && <span>Settings</span>}
+                  </div>
+                </button>
+              </>
+            ) : (
+              currentBarber && (
+                <button
+                  type="button"
+                  onClick={() => setSchedulingBarber(currentBarber)}
+                  title={sidebarCollapsed ? "My Schedule" : undefined}
+                  className={`relative flex items-center rounded-xl transition-all ${sidebarCollapsed
+                    ? "justify-center p-3"
+                    : "justify-between px-4 py-3"
+                    } text-sm font-medium text-ink-soft hover:bg-ink/5 hover:text-ink`}
+                >
+                  <div className="flex items-center gap-3">
+                    <CalendarDays className="h-5 w-5 flex-shrink-0 text-accent" />
+                    {!sidebarCollapsed && <span>My Schedule</span>}
+                  </div>
+                </button>
+              )
+            )}
           </nav>
         </div>
 
@@ -621,25 +696,27 @@ export function AdminDashboard({
                   ))}
                 </div>
 
-                {/* Barber filter selector */}
-                <div className="flex items-center gap-2">
-                  <label htmlFor="barber-filter" className="text-xs text-ink-soft font-medium">
-                    Barber:
-                  </label>
-                  <select
-                    id="barber-filter"
-                    value={barberFilter}
-                    onChange={(e) => setBarberFilter(e.target.value)}
-                    className="rounded-lg border border-ink/20 bg-bg px-2.5 py-1.5 text-xs font-medium text-ink focus:border-accent focus:outline-none"
-                  >
-                    <option value="all">All Barbers ({barbers.length})</option>
-                    {barbers.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {/* Barber filter selector (Super Admin only) */}
+                {isSuperAdmin && (
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="barber-filter" className="text-xs text-ink-soft font-medium">
+                      Barber:
+                    </label>
+                    <select
+                      id="barber-filter"
+                      value={barberFilter}
+                      onChange={(e) => setBarberFilter(e.target.value)}
+                      className="rounded-lg border border-ink/20 bg-bg px-2.5 py-1.5 text-xs font-medium text-ink focus:border-accent focus:outline-none"
+                    >
+                      <option value="all">All Barbers ({barbers.length})</option>
+                      {barbers.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               {/* Search input (16px on mobile prevents automatic viewport zoom) */}
@@ -909,8 +986,23 @@ export function AdminDashboard({
                         )}
                       </div>
 
-                      <div className="mt-3 border-t border-ink/10 pt-2.5 text-xs text-ink-soft">
+                      <div className="mt-3 border-t border-ink/10 pt-2.5 text-xs text-ink-soft space-y-1">
                         <span>{b._count?.appointments ?? 0} total booking(s)</span>
+                        <div className="flex flex-wrap gap-1.5 pt-1 text-[10px]">
+                          <span className={`rounded px-1.5 py-0.5 font-semibold ${b.accessCode ? "bg-emerald-500/10 text-emerald-700" : "bg-ink/10 text-ink-soft"}`}>
+                            {b.accessCode ? "PIN Active" : "No PIN"}
+                          </span>
+                          {b.maxBookingsPerDay != null && b.maxBookingsPerDay > 0 && (
+                            <span className="rounded bg-ink/10 px-1.5 py-0.5 font-semibold text-ink">
+                              Max {b.maxBookingsPerDay}/day
+                            </span>
+                          )}
+                          {resolveBarberPaymentMethods(b).map((pm) => (
+                            <span key={pm.id} className="rounded bg-accent/15 px-1.5 py-0.5 font-mono text-ink">
+                              {pm.label}
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     </div>
 
@@ -971,7 +1063,7 @@ export function AdminDashboard({
               <div>
                 <h1 className="font-display text-4xl text-ink md:text-5xl">Shop Settings</h1>
                 <p className="mt-1 text-sm text-ink-soft max-w-2xl">
-                  Manage the dynamic booking deposit amount, payment accounts (Telebirr &amp; Banks), and studio address and contact information.
+                  Manage the default booking deposit amount and studio address and contact information. Barber-specific payment accounts are configured under Manage Barbers.
                 </p>
               </div>
 
@@ -1035,154 +1127,11 @@ export function AdminDashboard({
 
                 <div className="mt-5 rounded-nested bg-ink/5 p-3 text-xs text-ink-soft">
                   <span className="font-semibold text-ink">Note: </span>
-                  Updating this amount takes effect immediately for all subsequent customer bookings and shows across the booking wizard and receipt screens.
+                  This serves as the fallback deposit when a barber does not set their own deposit amount.
                 </div>
               </div>
 
-              {/* Card 2: Telebirr Payment */}
-              <div className="radius-container-2xl border border-ink/15 bg-bg p-5 shadow-sm flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center gap-3 border-b border-ink/10 pb-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-nested bg-accent/15 text-accent">
-                      <Phone className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h2 className="font-display text-xl text-ink">Telebirr Account Details</h2>
-                      <p className="text-xs text-ink-soft">
-                        Shown to customers who choose Telebirr for paying the booking deposit.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-5 space-y-4">
-                    <div>
-                      <label htmlFor="setting-telebirr-number" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
-                        Telebirr Phone / Account Number
-                      </label>
-                      <input
-                        id="setting-telebirr-number"
-                        type="text"
-                        value={settingsState.telebirrNumber ?? ""}
-                        onChange={(e) =>
-                          setSettingsState((prev) => ({
-                            ...prev,
-                            telebirrNumber: e.target.value,
-                          }))
-                        }
-                        className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
-                        placeholder="0911234567"
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="setting-telebirr-name" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
-                        Receiver / Account Name
-                      </label>
-                      <input
-                        id="setting-telebirr-name"
-                        type="text"
-                        value={settingsState.telebirrName ?? ""}
-                        onChange={(e) =>
-                          setSettingsState((prev) => ({
-                            ...prev,
-                            telebirrName: e.target.value,
-                          }))
-                        }
-                        className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
-                        placeholder="360°_BLADEZ / Dawit"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-5 rounded-nested bg-ink/5 p-3 text-xs text-ink-soft">
-                  Clients are provided a 1-tap copy button for this number and instruction to transfer the exact deposit.
-                </div>
-              </div>
-
-              {/* Card 3: Bank Transfer Account */}
-              <div className="radius-container-2xl border border-ink/15 bg-bg p-5 shadow-sm flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center gap-3 border-b border-ink/10 pb-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-nested bg-accent/15 text-accent">
-                      <Building2 className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h2 className="font-display text-xl text-ink">
-                        {settingsState.bankName?.trim() ? settingsState.bankName : "Bank Transfer Details"}
-                      </h2>
-                      <p className="text-xs text-ink-soft">
-                        Configure the bank name, account number, and holder name shown to customers choosing bank transfer.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-5 space-y-4">
-                    <div>
-                      <label htmlFor="setting-bank-name" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
-                        Bank Name
-                      </label>
-                      <input
-                        id="setting-bank-name"
-                        type="text"
-                        value={settingsState.bankName ?? ""}
-                        onChange={(e) =>
-                          setSettingsState((prev) => ({
-                            ...prev,
-                            bankName: e.target.value,
-                          }))
-                        }
-                        className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
-                        placeholder="e.g. Commercial Bank of Ethiopia (CBE), Awash Bank, etc."
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="setting-cbe-account" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
-                        Account Number
-                      </label>
-                      <input
-                        id="setting-cbe-account"
-                        type="text"
-                        value={settingsState.cbeAccount ?? ""}
-                        onChange={(e) =>
-                          setSettingsState((prev) => ({
-                            ...prev,
-                            cbeAccount: e.target.value,
-                          }))
-                        }
-                        className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all font-mono"
-                        placeholder="1000123456789"
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="setting-cbe-name" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
-                        Account Holder Name
-                      </label>
-                      <input
-                        id="setting-cbe-name"
-                        type="text"
-                        value={settingsState.cbeName ?? ""}
-                        onChange={(e) =>
-                          setSettingsState((prev) => ({
-                            ...prev,
-                            cbeName: e.target.value,
-                          }))
-                        }
-                        className="mt-1.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-4 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
-                        placeholder="360°_BLADEZ BARBERSHOP"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-5 rounded-nested bg-ink/5 p-3 text-xs text-ink-soft">
-                  Customers can copy this account number directly from the booking checkout modal.
-                </div>
-              </div>
-
-              {/* Card 4: Studio Contact & Location */}
+              {/* Card 2: Studio Contact & Location */}
               <div className="radius-container-2xl border border-ink/15 bg-bg p-5 shadow-sm flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-3 border-b border-ink/10 pb-4">
@@ -1382,6 +1331,7 @@ export function AdminDashboard({
           onClose={() => setSchedulingBarber(null)}
           onSuccess={(msg) => {
             setFeedback({ type: "success", text: msg });
+            router.refresh();
           }}
         />
       )}
@@ -1414,6 +1364,51 @@ function BarberModal({ barber, onClose, onSuccess }: BarberModalProps) {
   const [bio, setBio] = useState(barber?.bio ?? "");
   const [photoUrl, setPhotoUrl] = useState(barber?.photoUrl ?? "");
   const [active, setActive] = useState(barber?.active ?? true);
+  const [accessCode, setAccessCode] = useState(barber?.accessCode ?? "");
+  const [depositETB, setDepositETB] = useState(barber?.depositETB != null ? String(barber.depositETB) : "");
+  const [paymentMethods, setPaymentMethods] = useState<BarberPaymentMethod[]>(() => {
+    if (barber && Array.isArray(barber.paymentMethods) && barber.paymentMethods.length > 0) {
+      return barber.paymentMethods as unknown as BarberPaymentMethod[];
+    }
+    const initial: BarberPaymentMethod[] = [];
+    if (barber?.telebirrNumber) {
+      initial.push({
+        id: "telebirr",
+        label: "Telebirr",
+        accountNumber: barber.telebirrNumber,
+        accountName: barber.telebirrName ?? barber.name,
+      });
+    }
+    if (barber?.bankAccount) {
+      initial.push({
+        id: "bank",
+        label: barber.bankName || "CBE",
+        accountNumber: barber.bankAccount,
+        accountName: barber.bankAccountName ?? barber.name,
+      });
+    }
+    return initial;
+  });
+
+  function addPaymentMethod() {
+    setPaymentMethods((prev) => [
+      ...prev,
+      {
+        id: `pm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        label: "",
+        accountNumber: "",
+        accountName: name.trim(),
+      },
+    ]);
+  }
+
+  function updatePaymentMethod(idx: number, field: keyof BarberPaymentMethod, value: string) {
+    setPaymentMethods((prev) => prev.map((m, i) => (i === idx ? { ...m, [field]: value } : m)));
+  }
+
+  function removePaymentMethod(idx: number) {
+    setPaymentMethods((prev) => prev.filter((_, i) => i !== idx));
+  }
 
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -1444,7 +1439,7 @@ function BarberModal({ barber, onClose, onSuccess }: BarberModalProps) {
 
       setPhotoUrl(data.url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error uploading photo");
+      setError(toUserFriendlyError(err, "Could not upload the photo right now. Please try again."));
     } finally {
       setUploading(false);
     }
@@ -1459,6 +1454,12 @@ function BarberModal({ barber, onClose, onSuccess }: BarberModalProps) {
       return;
     }
 
+    const parsedDeposit = depositETB.trim() ? Number(depositETB) : null;
+    if (parsedDeposit !== null && (Number.isNaN(parsedDeposit) || parsedDeposit < 0)) {
+      setError("Deposit amount must be a valid positive number.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       if (isEditing && barber) {
@@ -1468,6 +1469,9 @@ function BarberModal({ barber, onClose, onSuccess }: BarberModalProps) {
           bio,
           photoUrl: photoUrl || null,
           active,
+          accessCode: accessCode || null,
+          depositETB: parsedDeposit,
+          paymentMethods,
         });
         if (!res.ok) throw new Error(res.error ?? "Failed to update barber");
         onSuccess(`Updated ${name} successfully.`);
@@ -1477,12 +1481,15 @@ function BarberModal({ barber, onClose, onSuccess }: BarberModalProps) {
           specialty,
           bio,
           photoUrl: photoUrl || null,
+          accessCode: accessCode || null,
+          depositETB: parsedDeposit,
+          paymentMethods,
         });
         if (!res.ok) throw new Error(res.error ?? "Failed to create barber");
         onSuccess(`Added ${name} to the team.`);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred");
+      setError(toUserFriendlyError(err, "Could not save barber details right now. Please try again."));
       setSubmitting(false);
     }
   }
@@ -1495,7 +1502,7 @@ function BarberModal({ barber, onClose, onSuccess }: BarberModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="radius-container-2xl relative w-full max-w-lg border border-ink/15 bg-bg p-6 shadow-2xl">
+      <div className="radius-container-2xl relative w-full max-w-lg max-h-[90vh] overflow-y-auto border border-ink/15 bg-bg p-6 shadow-2xl">
         <div className="flex items-center justify-between border-b border-ink/10 pb-4">
           <h2 className="font-display text-2xl text-ink">
             {isEditing ? `Edit Barber: ${barber?.name}` : "Add New Barber"}
@@ -1623,6 +1630,133 @@ function BarberModal({ barber, onClose, onSuccess }: BarberModalProps) {
             />
           </div>
 
+          {/* Dedicated Portal PIN & Payment Accounts */}
+          <div className="rounded-nested border border-ink/10 bg-bg-secondary/50 p-4 space-y-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-accent">
+                Barber Portal PIN &amp; Payment Accounts
+              </p>
+              <p className="text-[11px] text-ink-soft mt-0.5">
+                Clients booking this barber will see these accounts. Leave blank to use shop defaults.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink-soft">
+                  Portal PIN / Access Code
+                </label>
+                <input
+                  type="text"
+                  value={accessCode}
+                  onChange={(e) => setAccessCode(e.target.value)}
+                  placeholder="e.g. kaleb123"
+                  className="mt-1 w-full rounded-nested border border-ink/15 bg-bg px-3 py-1.5 text-xs font-mono text-ink focus:border-accent focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink-soft">
+                  Deposit Amount (ETB)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={depositETB}
+                  onChange={(e) => setDepositETB(e.target.value)}
+                  placeholder="Shop default"
+                  className="mt-1 w-full rounded-nested border border-ink/15 bg-bg px-3 py-1.5 text-xs font-mono text-ink focus:border-accent focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Dynamic Payment Methods & Bank Accounts */}
+            <div className="border-t border-ink/10 pt-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-soft">
+                  Bank / Payment Methods
+                </span>
+                <button
+                  type="button"
+                  onClick={addPaymentMethod}
+                  className="inline-flex items-center gap-1 rounded-nested border border-accent/40 bg-accent/10 px-2.5 py-1 text-[11px] font-semibold text-accent hover:bg-accent/20 transition-colors"
+                >
+                  <Plus className="h-3 w-3" />
+                  Add Bank / Payment Method
+                </button>
+              </div>
+
+              {paymentMethods.length === 0 ? (
+                <p className="text-[11px] text-ink-soft italic">
+                  No custom payment methods added yet. Click &ldquo;Add Bank / Payment Method&rdquo; to add Telebirr, CBE, Awash, etc.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {paymentMethods.map((pm, idx) => (
+                    <div
+                      key={pm.id}
+                      className="rounded-nested border border-ink/15 bg-bg p-3 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-ink-soft">
+                          Method #{idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removePaymentMethod(idx)}
+                          className="inline-flex items-center gap-1 text-[11px] text-red-500 hover:text-red-600"
+                          title="Remove payment method"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Remove
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                          <label className="block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+                            Bank / Method Name *
+                          </label>
+                          <input
+                            type="text"
+                            value={pm.label}
+                            onChange={(e) => updatePaymentMethod(idx, "label", e.target.value)}
+                            placeholder="e.g. Telebirr, CBE"
+                            className="mt-0.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+                            Account / Phone No. *
+                          </label>
+                          <input
+                            type="text"
+                            value={pm.accountNumber}
+                            onChange={(e) => updatePaymentMethod(idx, "accountNumber", e.target.value)}
+                            placeholder="+251 9... or 1000..."
+                            className="mt-0.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-2.5 py-1.5 text-xs font-mono text-ink focus:border-accent focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+                            Account Holder
+                          </label>
+                          <input
+                            type="text"
+                            value={pm.accountName}
+                            onChange={(e) => updatePaymentMethod(idx, "accountName", e.target.value)}
+                            placeholder="Full name"
+                            className="mt-0.5 w-full rounded-nested border border-ink/15 bg-bg-secondary px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
           {/* Active status */}
           {isEditing && (
             <div className="pt-1">
@@ -1748,12 +1882,23 @@ function BarberScheduleModal({ barber, onClose, onSuccess }: BarberScheduleModal
   const [pending, startTransition] = useTransition();
   const [entries, setEntries] = useState<BarberScheduleEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [weekOffset, setWeekOffset] = useState(0);
+  const [dailyLimit, setDailyLimit] = useState<number | null>(barber.maxBookingsPerDay ?? null);
+  const [customLimitInput, setCustomLimitInput] = useState<string>(
+    barber.maxBookingsPerDay != null ? String(barber.maxBookingsPerDay) : ""
+  );
+  const [savingLimit, setSavingLimit] = useState(false);
 
   const today = todayEat();
 
   const weekStart = addDays(today, weekOffset * 7);
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const weekDays = useMemo(
+    () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
+    [weekStart]
+  );
+  const weekFrom = weekDays[0];
+  const weekTo = weekDays[6];
 
   const weekLabel = (() => {
     const fmt = (s: string) => {
@@ -1761,21 +1906,29 @@ function BarberScheduleModal({ barber, onClose, onSuccess }: BarberScheduleModal
       const dt = new Date(Date.UTC(y, m - 1, d, 12));
       return `${dt.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })} ${d}`;
     };
-    return `${fmt(weekDays[0])} – ${fmt(weekDays[6])}`;
+    return `${fmt(weekFrom)} – ${fmt(weekTo)}`;
   })();
 
   // Load schedule for visible week
   useEffect(() => {
     let ignore = false;
     queueMicrotask(() => {
-      if (!ignore) setLoading(true);
+      if (!ignore) {
+        setLoading(true);
+        setScheduleError(null);
+      }
     });
-    fetchBarberSchedule(barber.id, weekDays[0], weekDays[6])
+    fetchBarberSchedule(barber.id, weekFrom, weekTo)
       .then((data) => {
         if (!ignore) setEntries(data);
       })
-      .catch(() => {
-        if (!ignore) setEntries([]);
+      .catch((err) => {
+        if (!ignore) {
+          setEntries([]);
+          setScheduleError(
+            toUserFriendlyError(err, "Could not load your schedule right now. Please try again.")
+          );
+        }
       })
       .finally(() => {
         if (!ignore) setLoading(false);
@@ -1783,7 +1936,7 @@ function BarberScheduleModal({ barber, onClose, onSuccess }: BarberScheduleModal
     return () => {
       ignore = true;
     };
-  }, [barber.id, weekDays]);
+  }, [barber.id, weekFrom, weekTo]);
 
   function getEntry(date: string): BarberScheduleEntry | undefined {
     return entries.find((e) => e.date === date);
@@ -1802,39 +1955,89 @@ function BarberScheduleModal({ barber, onClose, onSuccess }: BarberScheduleModal
   function toggleDay(date: string) {
     const entry = getEntry(date);
     const isCurrentlyAvailable = entry?.available ?? false;
+    setScheduleError(null);
 
     startTransition(async () => {
-      if (isCurrentlyAvailable) {
-        // Mark as day off
-        const res = await setBarberDaySchedule(barber.id, date, { available: false });
-        if (res.ok) {
+      try {
+        if (isCurrentlyAvailable) {
+          const res = await setBarberDaySchedule(barber.id, date, { available: false });
+          if (!res.ok) {
+            setScheduleError(toUserFriendlyError(res.error, "Could not mark this day off. Please try again."));
+            return;
+          }
           setEntries((prev) => {
             const existing = prev.find((e) => e.date === date);
             if (existing) return prev.map((e) => e.date === date ? { ...e, available: false } : e);
             return [...prev, res.entry];
           });
-        }
-      } else if (entry && !entry.available) {
-        // Re-enable — delete the off entry (reverts to default available)
-        const res = await deleteBarberDaySchedule(barber.id, date);
-        if (res.ok) setEntries((prev) => prev.filter((e) => e.date !== date));
-      } else {
-        // No entry = unscheduled, schedule with default hours
-        const res = await setBarberDaySchedule(barber.id, date, { available: true, startMin: OPEN_MIN, endMin: CLOSE_MIN });
-        if (res.ok) {
+        } else if (entry && !entry.available) {
+          const res = await deleteBarberDaySchedule(barber.id, date);
+          if (!res.ok) {
+            setScheduleError(toUserFriendlyError(res.error, "Could not re-enable this day. Please try again."));
+            return;
+          }
+          setEntries((prev) => prev.filter((e) => e.date !== date));
+        } else {
+          const res = await setBarberDaySchedule(barber.id, date, { available: true, startMin: OPEN_MIN, endMin: CLOSE_MIN });
+          if (!res.ok) {
+            setScheduleError(toUserFriendlyError(res.error, "Could not update this day's hours. Please try again."));
+            return;
+          }
           setEntries((prev) => [...prev.filter((e) => e.date !== date), res.entry]);
         }
+        onSuccess(`${barber.name}'s schedule updated.`);
+      } catch (err) {
+        setScheduleError(
+          toUserFriendlyError(err, "Unable to update your schedule right now. Please try again.")
+        );
       }
-      onSuccess(`${barber.name}'s schedule updated.`);
     });
   }
 
+  async function handleSaveDailyLimit(nextLimit: number | null) {
+    setScheduleError(null);
+    setSavingLimit(true);
+    try {
+      const res = await updateBarberDailyLimit(barber.id, nextLimit);
+      if (!res.ok) {
+        setScheduleError(
+          toUserFriendlyError(res.error, "Could not update your daily booking limit. Please try again.")
+        );
+        return;
+      }
+      setDailyLimit(nextLimit);
+      setCustomLimitInput(nextLimit !== null ? String(nextLimit) : "");
+      onSuccess(
+        nextLimit === null
+          ? `${barber.name}'s daily booking limit set to Unlimited.`
+          : `${barber.name}'s daily booking limit set to ${nextLimit} per day.`
+      );
+    } catch (err) {
+      setScheduleError(
+        toUserFriendlyError(err, "Unable to update your daily booking limit right now. Please try again.")
+      );
+    } finally {
+      setSavingLimit(false);
+    }
+  }
+
   async function handleCopyWeek() {
+    setScheduleError(null);
     startTransition(async () => {
-      const res = await copyBarberScheduleWeek(barber.id, weekDays[0]);
-      if (res.ok) {
-        onSuccess(`Copied ${res.copied} day(s) to next week for ${barber.name}.`);
-        setWeekOffset((w) => w + 1);
+      try {
+        const res = await copyBarberScheduleWeek(barber.id, weekDays[0]);
+        if (res.ok) {
+          onSuccess(`Copied ${res.copied} day(s) to next week for ${barber.name}.`);
+          setWeekOffset((w) => w + 1);
+        } else {
+          setScheduleError(
+            toUserFriendlyError(res.error, "Could not copy this week's schedule. Please try again.")
+          );
+        }
+      } catch (err) {
+        setScheduleError(
+          toUserFriendlyError(err, "Unable to copy the schedule right now. Please try again.")
+        );
       }
     });
   }
@@ -1861,6 +2064,78 @@ function BarberScheduleModal({ barber, onClose, onSuccess }: BarberScheduleModal
           </button>
         </div>
 
+        {/* Daily Booking Limit */}
+        <div className="border-b border-ink/10 bg-bg-secondary/40 px-6 py-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-ink">
+                Daily Booking Limit
+              </p>
+              <p className="text-[11px] text-ink-soft">
+                Cap how many appointments clients can book per day.
+              </p>
+            </div>
+            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${dailyLimit ? "bg-accent/20 text-accent" : "bg-ink/10 text-ink-soft"}`}>
+              {dailyLimit ? `Max ${dailyLimit} / day` : "Unlimited"}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {([null, 3, 5, 8, 10] as const).map((preset) => {
+              const active = dailyLimit === preset;
+              return (
+                <button
+                  key={preset ?? "unlimited"}
+                  type="button"
+                  disabled={savingLimit}
+                  onClick={() => handleSaveDailyLimit(preset)}
+                  className={`rounded-nested px-2.5 py-1 text-xs font-semibold transition-all border ${active
+                    ? "border-accent bg-accent text-dark shadow-sm"
+                    : "border-ink/15 bg-bg text-ink-soft hover:border-ink/40 hover:text-ink"
+                    } disabled:opacity-50`}
+                >
+                  {preset === null ? "Unlimited" : `${preset} / day`}
+                </button>
+              );
+            })}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const parsed = Number(customLimitInput.trim());
+                if (!customLimitInput.trim()) {
+                  handleSaveDailyLimit(null);
+                  return;
+                }
+                if (!Number.isInteger(parsed) || parsed < 1 || parsed > 32) {
+                  setScheduleError("Please enter a whole number between 1 and 32.");
+                  return;
+                }
+                handleSaveDailyLimit(parsed);
+              }}
+              className="ml-auto flex items-center gap-1.5"
+            >
+              <input
+                type="number"
+                min={1}
+                max={32}
+                value={customLimitInput}
+                onChange={(e) => setCustomLimitInput(e.target.value)}
+                placeholder="Custom"
+                aria-label="Custom daily booking limit"
+                className="w-18 rounded-nested border border-ink/15 bg-bg px-2 py-1 text-xs font-mono text-ink focus:border-accent focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={savingLimit}
+                className="rounded-nested border border-ink/20 bg-dark px-2.5 py-1 text-xs font-semibold text-bg hover:opacity-85 disabled:opacity-50"
+              >
+                {savingLimit ? "…" : "Set"}
+              </button>
+            </form>
+          </div>
+        </div>
+
         {/* Week navigation */}
         <div className="flex items-center justify-between px-6 py-3 border-b border-ink/10">
           <button type="button" onClick={() => setWeekOffset((w) => Math.max(0, w - 1))} disabled={weekOffset === 0}
@@ -1876,6 +2151,11 @@ function BarberScheduleModal({ barber, onClose, onSuccess }: BarberScheduleModal
 
         {/* Day grid */}
         <div className="p-6">
+          {scheduleError && (
+            <div className="mb-4 rounded-nested border border-red-500/25 bg-red-500/10 p-3 text-xs font-medium text-red-700 dark:text-red-300">
+              {scheduleError}
+            </div>
+          )}
           {loading ? (
             <div className="flex justify-center py-8 text-sm text-ink-soft">
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-accent border-t-transparent mr-2 inline-block" />

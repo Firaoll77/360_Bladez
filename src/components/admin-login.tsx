@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { adminLogin } from "@/lib/actions";
+import { toUserFriendlyError } from "@/lib/errors";
 
 export function AdminLogin() {
   const [key, setKey] = useState("");
@@ -16,11 +17,15 @@ export function AdminLogin() {
     if (!key || pending) return;
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await adminLogin(key);
-      if (res.ok) {
-        router.refresh();
-      } else {
-        setErrorMsg(res.error ?? "Incorrect access code.");
+      try {
+        const res = await adminLogin(key);
+        if (res.ok) {
+          router.refresh();
+        } else {
+          setErrorMsg(toUserFriendlyError(res.error, "Incorrect access code or PIN. Please try again."));
+        }
+      } catch (err) {
+        setErrorMsg(toUserFriendlyError(err, "Unable to sign in right now. Please check your connection and try again."));
       }
     });
   }
@@ -42,7 +47,7 @@ export function AdminLogin() {
           onChange={(e) => setKey(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && submit()}
           className="w-full rounded-nested border border-ink/20 bg-bg px-4 py-3 pr-11 text-base text-ink focus:border-accent focus:outline-none"
-          placeholder="Enter your access code"
+          placeholder="Admin key or barber PIN"
         />
         <button
           type="button"

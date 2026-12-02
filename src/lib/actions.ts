@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
+import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { addDays } from "./time";
 import {
@@ -11,14 +12,34 @@ import {
   type CreateBookingInput,
 } from "./bookings";
 import type { BusyInterval } from "./slots";
-import { DEFAULT_SHOP_SETTINGS, type ShopSettingsData } from "./settings";
+import { DEFAULT_SHOP_SETTINGS, type BarberPaymentMethod, type ShopSettingsData } from "./settings";
+import { toUserFriendlyError } from "./errors";
 
 export async function fetchServices() {
   return prisma.service.findMany({ where: { active: true }, orderBy: { priceETB: "asc" } });
 }
 
 export async function fetchBarbers() {
-  return prisma.barber.findMany({ where: { active: true }, orderBy: { name: "asc" } });
+  return prisma.barber.findMany({
+    where: { active: true },
+    select: {
+      id: true,
+      name: true,
+      specialty: true,
+      bio: true,
+      photoUrl: true,
+      active: true,
+      maxBookingsPerDay: true,
+      depositETB: true,
+      telebirrNumber: true,
+      telebirrName: true,
+      bankName: true,
+      bankAccount: true,
+      bankAccountName: true,
+      paymentMethods: true,
+    },
+    orderBy: { name: "asc" },
+  });
 }
 
 export async function fetchSlots(serviceId: string, barberId: string, date: string) {
@@ -122,71 +143,85 @@ export async function lookupPendingBooking(
 
   const inputDigits = normalizeDigits(cleanPhone);
 
-  const appointments = await prisma.appointment.findMany({
-    where: {
-      OR: [
-        { id: { endsWith: cleanRef } },
-        { id: cleanRef },
-      ],
-    },
-    include: { service: true, barber: true },
-  });
+  try {
+    const appointments = await prisma.appointment.findMany({
+      where: {
+        OR: [
+          { id: { endsWith: cleanRef } },
+          { id: cleanRef },
+        ],
+      },
+      include: { service: true, barber: true },
+    });
 
-  if (appointments.length === 0) {
-    return { ok: false, error: "No booking found matching that Reference Code." };
-  }
+    if (appointments.length === 0) {
+      return { ok: false, error: "No booking found matching that Reference Code. Please check the 8-character code on your receipt." };
+    }
 
-  // Dual verification: verify phone matches
-  const matching = appointments.find((a) => {
-    const storedDigits = normalizeDigits(a.customerPhone);
-    return storedDigits === inputDigits || storedDigits.endsWith(inputDigits) || inputDigits.endsWith(storedDigits);
-  });
+    // Dual verification: verify phone matches
+    const matching = appointments.find((a) => {
+      const storedDigits = normalizeDigits(a.customerPhone);
+      return storedDigits === inputDigits || storedDigits.endsWith(inputDigits) || inputDigits.endsWith(storedDigits);
+    });
 
-  if (!matching) {
-    return { ok: false, error: "Phone number does not match this booking reference." };
-  }
+    if (!matching) {
+      return { ok: false, error: "That phone number does not match this booking reference. Please enter the phone number you used when booking." };
+    }
 
-  // Strictly Pending Only requirement: once status is changed from pending to other statuses, data must not be fetched
-  if (matching.status !== "pending") {
+    // Strictly Pending Only requirement: once status is changed from pending to other statuses, data must not be fetched
+    if (matching.status !== "pending") {
+      return {
+        ok: false,
+        error: "This booking has already been processed or confirmed by your barber and is no longer pending.",
+      };
+    }
+
+    return {
+      ok: true,
+      booking: {
+        id: matching.id,
+        refCode: matching.id.slice(-8).toUpperCase(),
+        customerName: matching.customerName,
+        customerPhone: matching.customerPhone,
+        date: matching.date,
+        startMin: matching.startMin,
+        endMin: matching.endMin,
+        status: matching.status,
+        paymentMethod: matching.paymentMethod,
+        paymentProofUrl: matching.paymentProofUrl,
+        amountETB: matching.amountETB,
+        notes: matching.notes,
+        barber: {
+          id: matching.barber.id,
+          name: matching.barber.name,
+          specialty: matching.barber.specialty,
+          photoUrl: matching.barber.photoUrl,
+        },
+        service: {
+          id: matching.service.id,
+          name: matching.service.name,
+          priceETB: matching.service.priceETB,
+        },
+      },
+    };
+  } catch (err) {
+    console.error("lookupPendingBooking failed:", err);
     return {
       ok: false,
-      error: "This booking has already been processed or confirmed by the admin and is no longer pending.",
+      error: toUserFriendlyError(err, "Unable to look up your booking right now. Please try again in a moment."),
     };
   }
-
-  return {
-    ok: true,
-    booking: {
-      id: matching.id,
-      refCode: matching.id.slice(-8).toUpperCase(),
-      customerName: matching.customerName,
-      customerPhone: matching.customerPhone,
-      date: matching.date,
-      startMin: matching.startMin,
-      endMin: matching.endMin,
-      status: matching.status,
-      paymentMethod: matching.paymentMethod,
-      paymentProofUrl: matching.paymentProofUrl,
-      amountETB: matching.amountETB,
-      notes: matching.notes,
-      barber: {
-        id: matching.barber.id,
-        name: matching.barber.name,
-        specialty: matching.barber.specialty,
-        photoUrl: matching.barber.photoUrl,
-      },
-      service: {
-        id: matching.service.id,
-        name: matching.service.name,
-        priceETB: matching.service.priceETB,
-      },
-    },
-  };
 }
 
 // ---------- Admin ----------
 
 const ADMIN_COOKIE = "bladez_admin";
+const BARBER_COOKIE = "bladez_barber";
+
+export type ManagementSession =
+  | { role: "admin" }
+  | { role: "barber"; barberId: string; barberName: string }
+  | null;
 
 type RateLimitRecord = {
   attempts: number;
@@ -224,10 +259,27 @@ export async function adminLogin(key: string): Promise<{ ok: true } | { ok: fals
 
   record.lastAttempt = now;
 
+  const trimmedKey = key.trim();
   const expected = process.env.ADMIN_KEY ?? "";
-  const isValid = !!expected && key === expected;
+  const isSuperAdmin = !!expected && key === expected;
 
-  if (!isValid) {
+  let matchedBarber: { id: string; name: string } | null = null;
+  if (!isSuperAdmin && trimmedKey.length > 0) {
+    try {
+      matchedBarber = await prisma.barber.findFirst({
+        where: { accessCode: trimmedKey, active: true },
+        select: { id: true, name: true },
+      });
+    } catch (err) {
+      console.error("Barber login lookup failed:", err);
+      return {
+        ok: false,
+        error: toUserFriendlyError(err, "Unable to verify your PIN right now. Please try again in a moment."),
+      };
+    }
+  }
+
+  if (!isSuperAdmin && !matchedBarber) {
     // Artificial 800ms delay to deter automated brute-force scripts
     await new Promise((resolve) => setTimeout(resolve, 800));
 
@@ -254,12 +306,23 @@ export async function adminLogin(key: string): Promise<{ ok: true } | { ok: fals
   loginRateLimits.delete(ip);
 
   const store = await cookies();
-  store.set(ADMIN_COOKIE, "1", {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 7,
-  });
+  if (isSuperAdmin) {
+    store.delete(BARBER_COOKIE);
+    store.set(ADMIN_COOKIE, "1", {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+  } else if (matchedBarber) {
+    store.delete(ADMIN_COOKIE);
+    store.set(BARBER_COOKIE, matchedBarber.id, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+  }
 
   return { ok: true };
 }
@@ -267,15 +330,37 @@ export async function adminLogin(key: string): Promise<{ ok: true } | { ok: fals
 export async function adminLogout() {
   const store = await cookies();
   store.delete(ADMIN_COOKIE);
+  store.delete(BARBER_COOKIE);
+}
+
+export async function getManagementSession(): Promise<ManagementSession> {
+  const store = await cookies();
+  if (store.get(ADMIN_COOKIE)?.value === "1" && !!process.env.ADMIN_KEY) {
+    return { role: "admin" };
+  }
+  const barberId = store.get(BARBER_COOKIE)?.value;
+  if (barberId) {
+    const barber = await prisma.barber.findUnique({
+      where: { id: barberId },
+      select: { id: true, name: true, active: true, accessCode: true },
+    });
+    if (barber && barber.active && barber.accessCode) {
+      return { role: "barber", barberId: barber.id, barberName: barber.name };
+    }
+  }
+  return null;
 }
 
 export async function isAdmin(): Promise<boolean> {
-  const store = await cookies();
-  return store.get(ADMIN_COOKIE)?.value === "1" && !!process.env.ADMIN_KEY;
+  const session = await getManagementSession();
+  return session?.role === "admin";
 }
 
 export async function fetchAllAppointments() {
+  const session = await getManagementSession();
+  if (!session) return [];
   return prisma.appointment.findMany({
+    where: session.role === "barber" ? { barberId: session.barberId } : undefined,
     include: { service: true, barber: true },
     orderBy: [{ date: "desc" }, { startMin: "desc" }],
     take: 200,
@@ -283,15 +368,43 @@ export async function fetchAllAppointments() {
 }
 
 export async function setAppointmentStatus(id: string, status: string) {
+  const session = await getManagementSession();
+  if (!session) return { ok: false as const, error: "Your session has expired. Please sign in again." };
+
   if (!["pending", "confirmed", "cancelled", "completed"].includes(status)) {
-    return { ok: false as const, error: "Invalid status." };
+    return { ok: false as const, error: "Please choose a valid appointment status." };
   }
-  await prisma.appointment.update({ where: { id }, data: { status } });
-  revalidatePath("/b360-mgmt");
-  return { ok: true as const };
+
+  try {
+    if (session.role === "barber") {
+      const appt = await prisma.appointment.findUnique({ where: { id }, select: { barberId: true } });
+      if (!appt || appt.barberId !== session.barberId) {
+        return { ok: false as const, error: "You can only update appointments assigned to you." };
+      }
+    }
+
+    await prisma.appointment.update({ where: { id }, data: { status } });
+    revalidatePath("/b360-mgmt");
+    return { ok: true as const };
+  } catch (err) {
+    console.error("setAppointmentStatus failed:", err);
+    return { ok: false as const, error: toUserFriendlyError(err, "Could not update the appointment status. Please try again.") };
+  }
 }
 
 export async function fetchAllBarbersAdmin() {
+  const session = await getManagementSession();
+  if (!session) return [];
+  if (session.role === "barber") {
+    return prisma.barber.findMany({
+      where: { id: session.barberId },
+      include: {
+        _count: {
+          select: { appointments: true },
+        },
+      },
+    });
+  }
   return prisma.barber.findMany({
     include: {
       _count: {
@@ -307,25 +420,68 @@ export async function createBarber(data: {
   specialty?: string;
   bio?: string;
   photoUrl?: string | null;
+  accessCode?: string | null;
+  depositETB?: number | null;
+  telebirrNumber?: string | null;
+  telebirrName?: string | null;
+  bankName?: string | null;
+  bankAccount?: string | null;
+  bankAccountName?: string | null;
+  paymentMethods?: BarberPaymentMethod[] | null;
 }) {
+  if (!(await isAdmin())) return { ok: false as const, error: "Unauthorized." };
+
   const name = data.name.trim();
   if (!name) {
     return { ok: false as const, error: "Barber name is required." };
   }
 
-  const barber = await prisma.barber.create({
-    data: {
-      name,
-      specialty: data.specialty?.trim() || "Master Barber",
-      bio: data.bio?.trim() || "",
-      photoUrl: data.photoUrl?.trim() || null,
-      active: true,
-    },
-  });
+  const accessCode = data.accessCode?.trim() || null;
+  if (accessCode && accessCode === (process.env.ADMIN_KEY ?? "")) {
+    return { ok: false as const, error: "Barber PIN cannot match the Shop Admin key." };
+  }
+  if (accessCode) {
+    const conflict = await prisma.barber.findUnique({ where: { accessCode }, select: { id: true } });
+    if (conflict) {
+      return { ok: false as const, error: "That PIN / access code is already used by another barber." };
+    }
+  }
 
-  revalidatePath("/b360-mgmt");
-  revalidatePath("/book");
-  return { ok: true as const, barber };
+  const cleanedMethods = (data.paymentMethods ?? [])
+    .map((m) => ({
+      id: m.id || `pm-${Math.random().toString(36).slice(2, 8)}`,
+      label: m.label.trim(),
+      accountNumber: m.accountNumber.trim(),
+      accountName: m.accountName.trim(),
+    }))
+    .filter((m) => m.label && m.accountNumber);
+
+  try {
+    const barber = await prisma.barber.create({
+      data: {
+        name,
+        specialty: data.specialty?.trim() || "Master Barber",
+        bio: data.bio?.trim() || "",
+        photoUrl: data.photoUrl?.trim() || null,
+        accessCode,
+        depositETB: data.depositETB != null && data.depositETB > 0 ? Number(data.depositETB) : null,
+        telebirrNumber: data.telebirrNumber?.trim() || null,
+        telebirrName: data.telebirrName?.trim() || null,
+        bankName: data.bankName?.trim() || null,
+        bankAccount: data.bankAccount?.trim() || null,
+        bankAccountName: data.bankAccountName?.trim() || null,
+        paymentMethods: cleanedMethods.length > 0 ? (cleanedMethods as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+        active: true,
+      },
+    });
+
+    revalidatePath("/b360-mgmt");
+    revalidatePath("/book");
+    return { ok: true as const, barber };
+  } catch (err) {
+    console.error("createBarber failed:", err);
+    return { ok: false as const, error: toUserFriendlyError(err, "Could not add the barber right now. Please try again.") };
+  }
 }
 
 export async function updateBarber(
@@ -336,75 +492,143 @@ export async function updateBarber(
     bio?: string;
     photoUrl?: string | null;
     active?: boolean;
+    accessCode?: string | null;
+    depositETB?: number | null;
+    telebirrNumber?: string | null;
+    telebirrName?: string | null;
+    bankName?: string | null;
+    bankAccount?: string | null;
+    bankAccountName?: string | null;
+    paymentMethods?: BarberPaymentMethod[] | null;
   }
 ) {
+  if (!(await isAdmin())) return { ok: false as const, error: "Unauthorized." };
+
   const existing = await prisma.barber.findUnique({ where: { id } });
   if (!existing) {
     return { ok: false as const, error: "Barber not found." };
   }
 
-  const barber = await prisma.barber.update({
-    where: { id },
-    data: {
-      ...(data.name !== undefined && { name: data.name.trim() }),
-      ...(data.specialty !== undefined && { specialty: data.specialty.trim() }),
-      ...(data.bio !== undefined && { bio: data.bio.trim() }),
-      ...(data.photoUrl !== undefined && {
-        photoUrl: data.photoUrl ? data.photoUrl.trim() : null,
-      }),
-      ...(data.active !== undefined && { active: data.active }),
-    },
-  });
+  const accessCode = data.accessCode !== undefined ? (data.accessCode?.trim() || null) : undefined;
+  if (accessCode && accessCode === (process.env.ADMIN_KEY ?? "")) {
+    return { ok: false as const, error: "Barber PIN cannot match the Shop Admin key." };
+  }
+  if (accessCode) {
+    const conflict = await prisma.barber.findFirst({
+      where: { accessCode, id: { not: id } },
+      select: { id: true },
+    });
+    if (conflict) {
+      return { ok: false as const, error: "That PIN / access code is already used by another barber." };
+    }
+  }
 
-  revalidatePath("/b360-mgmt");
-  revalidatePath("/book");
-  return { ok: true as const, barber };
+  const cleanedMethods =
+    data.paymentMethods !== undefined
+      ? (data.paymentMethods ?? [])
+          .map((m) => ({
+            id: m.id || `pm-${Math.random().toString(36).slice(2, 8)}`,
+            label: m.label.trim(),
+            accountNumber: m.accountNumber.trim(),
+            accountName: m.accountName.trim(),
+          }))
+          .filter((m) => m.label && m.accountNumber)
+      : undefined;
+
+  try {
+    const barber = await prisma.barber.update({
+      where: { id },
+      data: {
+        ...(data.name !== undefined && { name: data.name.trim() }),
+        ...(data.specialty !== undefined && { specialty: data.specialty.trim() }),
+        ...(data.bio !== undefined && { bio: data.bio.trim() }),
+        ...(data.photoUrl !== undefined && {
+          photoUrl: data.photoUrl ? data.photoUrl.trim() : null,
+        }),
+        ...(data.active !== undefined && { active: data.active }),
+        ...(accessCode !== undefined && { accessCode }),
+        ...(data.depositETB !== undefined && {
+          depositETB: data.depositETB != null && data.depositETB > 0 ? Number(data.depositETB) : null,
+        }),
+        ...(data.telebirrNumber !== undefined && { telebirrNumber: data.telebirrNumber?.trim() || null }),
+        ...(data.telebirrName !== undefined && { telebirrName: data.telebirrName?.trim() || null }),
+        ...(data.bankName !== undefined && { bankName: data.bankName?.trim() || null }),
+        ...(data.bankAccount !== undefined && { bankAccount: data.bankAccount?.trim() || null }),
+        ...(data.bankAccountName !== undefined && { bankAccountName: data.bankAccountName?.trim() || null }),
+        ...(cleanedMethods !== undefined && {
+          paymentMethods:
+            cleanedMethods.length > 0 ? (cleanedMethods as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+        }),
+      },
+    });
+
+    revalidatePath("/b360-mgmt");
+    revalidatePath("/book");
+    return { ok: true as const, barber };
+  } catch (err) {
+    console.error("updateBarber failed:", err);
+    return { ok: false as const, error: toUserFriendlyError(err, "Could not save barber details right now. Please try again.") };
+  }
 }
 
 export async function deleteBarber(id: string) {
-  const barber = await prisma.barber.findUnique({
-    where: { id },
-    include: { _count: { select: { appointments: true } } },
-  });
+  if (!(await isAdmin())) return { ok: false as const, error: "Your admin session has expired. Please sign in again." };
 
-  if (!barber) {
-    return { ok: false as const, error: "Barber not found." };
-  }
-
-  // If barber has appointments, soft-delete to preserve booking records
-  if (barber._count.appointments > 0) {
-    await prisma.barber.update({
+  try {
+    const barber = await prisma.barber.findUnique({
       where: { id },
-      data: { active: false },
+      include: { _count: { select: { appointments: true } } },
     });
+
+    if (!barber) {
+      return { ok: false as const, error: "This barber could no longer be found. Please refresh the page." };
+    }
+
+    // If barber has appointments, soft-delete to preserve booking records
+    if (barber._count.appointments > 0) {
+      await prisma.barber.update({
+        where: { id },
+        data: { active: false },
+      });
+      revalidatePath("/b360-mgmt");
+      revalidatePath("/book");
+      return {
+        ok: true as const,
+        message: `${barber.name} has existing bookings, so their status was set to Inactive to preserve history.`,
+        deactivated: true,
+      };
+    }
+
+    // If no appointments exist, delete safely
+    await prisma.barber.delete({ where: { id } });
     revalidatePath("/b360-mgmt");
     revalidatePath("/book");
     return {
       ok: true as const,
-      message: `${barber.name} has existing bookings, so their status was set to Inactive to preserve history.`,
-      deactivated: true,
+      message: `${barber.name} was successfully removed.`,
+      deleted: true,
     };
+  } catch (err) {
+    console.error("deleteBarber failed:", err);
+    return { ok: false as const, error: toUserFriendlyError(err, "Could not remove this barber right now. Please try again.") };
   }
-
-  // If no appointments exist, delete safely
-  await prisma.barber.delete({ where: { id } });
-  revalidatePath("/b360-mgmt");
-  revalidatePath("/book");
-  return {
-    ok: true as const,
-    message: `${barber.name} was successfully removed.`,
-    deleted: true,
-  };
 }
 
 export async function toggleBarberActive(id: string, active: boolean) {
-  await prisma.barber.update({
-    where: { id },
-    data: { active },
-  });
-  revalidatePath("/b360-mgmt");
-  revalidatePath("/book");
-  return { ok: true as const };
+  if (!(await isAdmin())) return { ok: false as const, error: "Your admin session has expired. Please sign in again." };
+
+  try {
+    await prisma.barber.update({
+      where: { id },
+      data: { active },
+    });
+    revalidatePath("/b360-mgmt");
+    revalidatePath("/book");
+    return { ok: true as const };
+  } catch (err) {
+    console.error("toggleBarberActive failed:", err);
+    return { ok: false as const, error: toUserFriendlyError(err, "Could not update barber status right now. Please try again.") };
+  }
 }
 
 // ---------- Barber Schedule ----------
@@ -441,79 +665,143 @@ export async function fetchAllBarbersSchedule(
   });
 }
 
+/** Update a barber's maximum bookings per day (null = unlimited). */
+export async function updateBarberDailyLimit(
+  barberId: string,
+  maxBookingsPerDay: number | null
+) {
+  const session = await getManagementSession();
+  if (!session || (session.role === "barber" && session.barberId !== barberId)) {
+    return {
+      ok: false as const,
+      error: "Your session has expired or you don't have permission to update this limit.",
+    };
+  }
+
+  if (
+    maxBookingsPerDay !== null &&
+    (!Number.isInteger(maxBookingsPerDay) || maxBookingsPerDay < 1 || maxBookingsPerDay > 32)
+  ) {
+    return {
+      ok: false as const,
+      error: "Please enter a daily limit between 1 and 32, or choose Unlimited.",
+    };
+  }
+
+  try {
+    await prisma.barber.update({
+      where: { id: barberId },
+      data: { maxBookingsPerDay },
+    });
+    revalidatePath("/b360-mgmt");
+    revalidatePath("/book");
+    return { ok: true as const };
+  } catch (err) {
+    console.error("updateBarberDailyLimit failed:", err);
+    return {
+      ok: false as const,
+      error: toUserFriendlyError(err, "Could not update the daily booking limit right now. Please try again."),
+    };
+  }
+}
+
 /** Upsert a single day's schedule for a barber. */
 export async function setBarberDaySchedule(
   barberId: string,
   date: string,
   data: { available: boolean; startMin?: number | null; endMin?: number | null }
 ) {
-  if (!await isAdmin()) return { ok: false as const, error: "Unauthorized." };
+  const session = await getManagementSession();
+  if (!session || (session.role === "barber" && session.barberId !== barberId)) {
+    return { ok: false as const, error: "Unauthorized." };
+  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false as const, error: "Invalid date." };
 
-  const entry = await prisma.barberSchedule.upsert({
-    where: { barberId_date: { barberId, date } },
-    update: {
-      available: data.available,
-      startMin: data.startMin ?? null,
-      endMin: data.endMin ?? null,
-    },
-    create: {
-      barberId,
-      date,
-      available: data.available,
-      startMin: data.startMin ?? null,
-      endMin: data.endMin ?? null,
-    },
-  });
+  try {
+    const entry = await prisma.barberSchedule.upsert({
+      where: { barberId_date: { barberId, date } },
+      update: {
+        available: data.available,
+        startMin: data.startMin ?? null,
+        endMin: data.endMin ?? null,
+      },
+      create: {
+        barberId,
+        date,
+        available: data.available,
+        startMin: data.startMin ?? null,
+        endMin: data.endMin ?? null,
+      },
+    });
 
-  revalidatePath("/b360-mgmt");
-  revalidatePath("/book");
-  return { ok: true as const, entry };
+    revalidatePath("/b360-mgmt");
+    revalidatePath("/book");
+    return { ok: true as const, entry };
+  } catch (err) {
+    console.error("setBarberDaySchedule failed:", err);
+    return { ok: false as const, error: toUserFriendlyError(err, "Could not update that day's schedule. Please try again.") };
+  }
 }
 
 /** Delete a schedule entry (reverts that day to default: available, shop hours). */
 export async function deleteBarberDaySchedule(barberId: string, date: string) {
-  if (!await isAdmin()) return { ok: false as const, error: "Unauthorized." };
+  const session = await getManagementSession();
+  if (!session || (session.role === "barber" && session.barberId !== barberId)) {
+    return { ok: false as const, error: "Your session has expired or you don't have permission to edit this schedule." };
+  }
 
-  await prisma.barberSchedule.deleteMany({ where: { barberId, date } });
-  revalidatePath("/b360-mgmt");
-  revalidatePath("/book");
-  return { ok: true as const };
+  try {
+    await prisma.barberSchedule.deleteMany({ where: { barberId, date } });
+    revalidatePath("/b360-mgmt");
+    revalidatePath("/book");
+    return { ok: true as const };
+  } catch (err) {
+    console.error("deleteBarberDaySchedule failed:", err);
+    return { ok: false as const, error: toUserFriendlyError(err, "Could not update that day's schedule. Please try again.") };
+  }
 }
 
 /** Copy one week's schedule forward by 7 days for a barber. */
 export async function copyBarberScheduleWeek(barberId: string, fromDate: string) {
-  if (!await isAdmin()) return { ok: false as const, error: "Unauthorized." };
+  const session = await getManagementSession();
+  if (!session || (session.role === "barber" && session.barberId !== barberId)) {
+    return { ok: false as const, error: "Your session has expired or you don't have permission to edit this schedule." };
+  }
 
   const toDate = addDays(fromDate, 6);
 
-  const entries = await prisma.barberSchedule.findMany({
-    where: { barberId, date: { gte: fromDate, lte: toDate } },
-  });
+  try {
+    const entries = await prisma.barberSchedule.findMany({
+      where: { barberId, date: { gte: fromDate, lte: toDate } },
+    });
 
-  if (entries.length === 0) return { ok: true as const, copied: 0 };
+    if (entries.length === 0) return { ok: true as const, copied: 0 };
 
-  const nextWeekEntries = entries.map((e) => ({
-    barberId: e.barberId,
-    date: addDays(e.date, 7),
-    available: e.available,
-    startMin: e.startMin,
-    endMin: e.endMin,
-  }));
+    const nextWeekEntries = entries.map((e) => ({
+      barberId: e.barberId,
+      date: addDays(e.date, 7),
+      available: e.available,
+      startMin: e.startMin,
+      endMin: e.endMin,
+    }));
 
-  await Promise.all(
-    nextWeekEntries.map((e) =>
-      prisma.barberSchedule.upsert({
-        where: { barberId_date: { barberId: e.barberId, date: e.date } },
-        update: { available: e.available, startMin: e.startMin, endMin: e.endMin },
-        create: e,
-      })
-    )
-  );
+    await Promise.all(
+      nextWeekEntries.map((e) =>
+        prisma.barberSchedule.upsert({
+          where: { barberId_date: { barberId: e.barberId, date: e.date } },
+          update: { available: e.available, startMin: e.startMin, endMin: e.endMin },
+          create: e,
+        })
+      )
+    );
 
-  revalidatePath("/b360-mgmt");
-  revalidatePath("/book");
-  return { ok: true as const, copied: nextWeekEntries.length };
+    revalidatePath("/b360-mgmt");
+    revalidatePath("/book");
+    return { ok: true as const, copied: nextWeekEntries.length };
+  } catch (err) {
+    console.error("copyBarberScheduleWeek failed:", err);
+    return { ok: false as const, error: toUserFriendlyError(err, "Could not copy the week's schedule. Please try again.") };
+  }
 }
 
 /**
@@ -570,7 +858,7 @@ export async function fetchShopSettings(): Promise<ShopSettingsData> {
 }
 
 export async function updateShopSettings(data: Partial<ShopSettingsData>) {
-  if (!(await isAdmin())) return { ok: false as const, error: "Unauthorized." };
+  if (!(await isAdmin())) return { ok: false as const, error: "Your admin session has expired. Please sign in again." };
 
   try {
     await prisma.shopSettings.upsert({
@@ -610,6 +898,6 @@ export async function updateShopSettings(data: Partial<ShopSettingsData>) {
     return { ok: true as const };
   } catch (err) {
     console.error("Failed to update shop settings:", err);
-    return { ok: false as const, error: "Failed to save settings." };
+    return { ok: false as const, error: toUserFriendlyError(err, "Could not save shop settings right now. Please try again.") };
   }
 }

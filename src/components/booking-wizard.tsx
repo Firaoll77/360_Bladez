@@ -10,7 +10,11 @@ import {
   submitBooking,
   type BarberScheduleEntry,
 } from "@/lib/actions";
-import { DEFAULT_SHOP_SETTINGS, type ShopSettingsData } from "@/lib/settings";
+import {
+  DEFAULT_SHOP_SETTINGS,
+  resolveBarberPaymentMethods,
+  type ShopSettingsData,
+} from "@/lib/settings";
 import {
   OPEN_MIN,
   CLOSE_MIN,
@@ -29,10 +33,13 @@ import {
   RotateCw,
 } from "lucide-react";
 import { intervalsOverlap, type BusyInterval } from "@/lib/slots";
+import { toUserFriendlyError } from "@/lib/errors";
+
+export type PublicBarber = Omit<Barber, "accessCode">;
 
 interface Props {
   services: Service[];
-  barbers: Barber[];
+  barbers: PublicBarber[];
   today: string;
   nowMin: number;
   maxDate: string;
@@ -90,6 +97,21 @@ export function BookingWizard({
 
   const service = services[0];
   const barber = barbers.find((b) => b.id === barberId);
+  const isDailyLimitReached =
+    barber?.maxBookingsPerDay != null &&
+    barber.maxBookingsPerDay > 0 &&
+    dayBusy.length >= barber.maxBookingsPerDay;
+
+  // Dedicated payment methods for the selected barber (falls back to shop defaults)
+  const effectiveDepositETB =
+    barber?.depositETB != null && barber.depositETB > 0 ? barber.depositETB : settings.depositETB;
+  const barberPaymentMethods = useMemo(
+    () => resolveBarberPaymentMethods(barber, settings),
+    [barber, settings]
+  );
+  const selectedMethod =
+    barberPaymentMethods.find((m) => m.id === paymentMethod || m.label === paymentMethod) ??
+    barberPaymentMethods[0];
 
   // Fetch schedule for the selected barber on demand
   useEffect(() => {
@@ -268,12 +290,13 @@ export function BookingWizard({
     try {
       const fd = new FormData();
       fd.append("file", file);
+      if (barberId) fd.append("barberId", barberId);
       const res = await fetch("/api/upload", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Upload failed");
       setProofUrl(data.url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Upload failed");
+      setError(toUserFriendlyError(e, "Could not upload your payment receipt. Please try again."));
     } finally {
       setUploading(false);
     }
@@ -286,31 +309,35 @@ export function BookingWizard({
       return;
     }
     startTransition(async () => {
-      const res = await submitBooking({
-        serviceId: service?.id ?? "",
-        barberId,
-        date,
-        startMin: startMin!,
-        customerName: name,
-        customerPhone: phone,
-        paymentMethod,
-        paymentProofUrl: proofUrl,
-        notes: notes || undefined,
-      });
-      if (res.ok) {
-        setDone({ id: res.id });
-      } else {
-        if (res.code === "SLOT_TAKEN") {
-          const taken = startMin!;
-          setStartMin(null);
-          setSlotTakenAlert({ slotMin: taken, date });
-          setStep(2);
-          fetchDayAppointments(barberId, date)
-            .then((busy) => setDayBusy(busy))
-            .catch(() => { });
+      try {
+        const res = await submitBooking({
+          serviceId: service?.id ?? "",
+          barberId,
+          date,
+          startMin: startMin!,
+          customerName: name,
+          customerPhone: phone,
+          paymentMethod: selectedMethod?.label ?? paymentMethod,
+          paymentProofUrl: proofUrl,
+          notes: notes || undefined,
+        });
+        if (res.ok) {
+          setDone({ id: res.id });
         } else {
-          setError(res.error);
+          if (res.code === "SLOT_TAKEN") {
+            const taken = startMin!;
+            setStartMin(null);
+            setSlotTakenAlert({ slotMin: taken, date });
+            setStep(2);
+            fetchDayAppointments(barberId, date)
+              .then((busy) => setDayBusy(busy))
+              .catch(() => { });
+          } else {
+            setError(toUserFriendlyError(res.error, "Could not complete your booking. Please try again."));
+          }
         }
+      } catch (e) {
+        setError(toUserFriendlyError(e, "Unable to submit your booking right now. Please check your connection and try again."));
       }
     });
   }
@@ -363,12 +390,12 @@ export function BookingWizard({
           )}
           <div className="flex justify-between border-b border-ink/10 pb-2">
             <span className="text-ink-soft">Deposit paid:</span>
-            <span className="font-semibold text-emerald-600 tabular-nums">{settings.depositETB} ETB ({paymentMethod === "telebirr" ? "Telebirr" : (settings.bankName || "Bank Transfer")})</span>
+            <span className="font-semibold text-emerald-600 tabular-nums">{effectiveDepositETB} ETB ({selectedMethod?.label ?? paymentMethod})</span>
           </div>
           <div className="flex justify-between">
             <span className="text-ink-soft">Balance due at shop:</span>
             <span className="font-semibold text-accent tabular-nums">
-              {Math.max(0, (service?.priceETB ?? 800) - settings.depositETB)} ETB
+              {Math.max(0, (service?.priceETB ?? 800) - effectiveDepositETB)} ETB
             </span>
           </div>
         </div>
@@ -604,6 +631,15 @@ export function BookingWizard({
               <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-accent border-t-transparent inline-block" />
               Checking availability…
             </div>
+          ) : isDailyLimitReached ? (
+            <div className="mt-5 rounded-nested border border-amber-500/30 bg-amber-500/10 p-5 text-center">
+              <p className="text-sm font-bold text-ink">
+                {barber?.name} is fully booked for {date}
+              </p>
+              <p className="mt-1 text-xs text-ink-soft">
+                This barber has reached their daily limit of {barber?.maxBookingsPerDay} booking{barber?.maxBookingsPerDay === 1 ? "" : "s"} for this day. Please choose another date above.
+              </p>
+            </div>
           ) : (
             <div className="mt-4 grid grid-cols-3 gap-2">
               {activeSlots.length === 0 ? (
@@ -694,18 +730,18 @@ export function BookingWizard({
               </div>
               <div className="text-right">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-accent block">Prepayment Deposit</span>
-                <p className="font-display text-3xl font-bold text-accent tabular-nums">{settings.depositETB} ETB</p>
+                <p className="font-display text-3xl font-bold text-accent tabular-nums">{effectiveDepositETB} ETB</p>
               </div>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
               <div className="rounded-nested bg-bg-secondary/70 p-3">
                 <span className="text-ink-soft block text-[11px] font-medium">Due now (Deposit):</span>
-                <span className="font-bold text-ink font-display text-lg tabular-nums">{settings.depositETB} ETB</span>
+                <span className="font-bold text-ink font-display text-lg tabular-nums">{effectiveDepositETB} ETB</span>
               </div>
               <div className="rounded-nested bg-bg-secondary/70 p-3">
                 <span className="text-ink-soft block text-[11px] font-medium">Due in person:</span>
                 <span className="font-bold text-ink font-display text-lg tabular-nums">
-                  {Math.max(0, (service?.priceETB ?? 800) - settings.depositETB)} ETB
+                  {Math.max(0, (service?.priceETB ?? 800) - effectiveDepositETB)} ETB
                 </span>
               </div>
             </div>
@@ -730,12 +766,9 @@ export function BookingWizard({
           {/* Payment method */}
           <div>
             <label className="text-sm font-semibold text-ink">Prepayment Method</label>
-            <div className="mt-2 grid grid-cols-2 gap-3">
-              {[
-                { id: "telebirr", label: "Telebirr", desc: "Mobile deposit" },
-                { id: "cbe", label: settings.bankName || "Bank Transfer", desc: "Bank account transfer" },
-              ].map((p) => {
-                const isSelected = paymentMethod === p.id;
+            <div className={`mt-2 grid gap-3 ${barberPaymentMethods.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
+              {barberPaymentMethods.map((p) => {
+                const isSelected = selectedMethod?.id === p.id;
                 return (
                   <button key={p.id} type="button" onClick={() => setPaymentMethod(p.id)}
                     className={`flex flex-col items-start rounded-nested border p-3.5 text-left transition-all ${isSelected ? "border-accent bg-bg ring-2 ring-accent/30 shadow-sm" : "border-ink/15 bg-bg/50 hover:border-ink/30 text-ink-soft hover:text-ink"
@@ -746,7 +779,9 @@ export function BookingWizard({
                         {isSelected && <span className="h-1.5 w-1.5 rounded-full bg-dark" />}
                       </span>
                     </div>
-                    <span className="mt-1 text-[11px] text-ink-soft">{p.desc}</span>
+                    <span className="mt-1 text-[11px] text-ink-soft truncate max-w-full">
+                      {p.label.toLowerCase().includes("telebirr") ? "Mobile deposit" : "Account transfer"}
+                    </span>
                   </button>
                 );
               })}
@@ -761,22 +796,20 @@ export function BookingWizard({
                 {proofUrl && <span className="text-xs font-bold text-emerald-600">✓ Attached</span>}
               </div>
               <p className="mt-1 text-xs text-ink-soft leading-relaxed">
-                Send <strong className="text-ink">{settings.depositETB} ETB</strong> to our{" "}
-                <strong className="text-ink">{paymentMethod === "telebirr" ? "Telebirr" : (settings.bankName || "Bank")}</strong> account then upload your receipt:
+                Send <strong className="text-ink">{effectiveDepositETB} ETB</strong> to{" "}
+                <strong className="text-ink">{barber?.name ? `${barber.name}'s` : "our"}</strong>{" "}
+                <strong className="text-ink">{selectedMethod?.label ?? "selected"}</strong> account then upload your receipt:
               </p>
-              <div className="mt-2.5 rounded-nested bg-bg-secondary p-3 text-xs border border-ink/10">
-                {paymentMethod === "telebirr" ? (
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-ink-soft block">Telebirr Account</span>
-                    <p className="font-mono font-bold text-sm text-ink mt-0.5">{settings.telebirrNumber} · {settings.telebirrName}</p>
-                  </div>
-                ) : (
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-ink-soft block">{settings.bankName || "Bank"} Account</span>
-                    <p className="font-mono font-bold text-sm text-ink mt-0.5">{settings.cbeAccount} · {settings.cbeName}</p>
-                  </div>
-                )}
-              </div>
+              {selectedMethod && (
+                <div className="mt-2.5 rounded-nested bg-bg-secondary p-3 text-xs border border-ink/10">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-ink-soft block">
+                    {barber?.name ? `${barber.name} — ${selectedMethod.label}` : selectedMethod.label}
+                  </span>
+                  <p className="font-mono font-bold text-sm text-ink mt-0.5">
+                    {selectedMethod.accountNumber}{selectedMethod.accountName ? ` · ${selectedMethod.accountName}` : ""}
+                  </p>
+                </div>
+              )}
               <input type="file" required accept="image/jpeg,image/png,image/webp"
                 onChange={(e) => onFile(e.target.files?.[0] ?? null)}
                 className="mt-3 block w-full text-sm text-ink-soft file:mr-4 file:rounded-nested file:border-0 file:bg-dark file:px-4 file:py-2.5 file:text-xs file:font-semibold file:text-bg hover:file:opacity-85 file:cursor-pointer cursor-pointer" />

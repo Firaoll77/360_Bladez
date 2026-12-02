@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { cancelBookingAction, lookupPendingBooking, type PendingBookingData } from "@/lib/actions";
+import { toUserFriendlyError } from "@/lib/errors";
 import { Clock, X } from "lucide-react";
 import { formatTime, getTimeLeft, todayEat } from "@/lib/time";
 import { formatEthDate, gregorianToEth } from "@/lib/ethiopian";
@@ -24,12 +25,17 @@ export function BookingsManager() {
     setSuccessMsg(null);
     setSearched(true);
     startTransition(async () => {
-      const res = await lookupPendingBooking(refCode, phone);
-      if (res.ok) {
-        setBooking(res.booking);
-      } else {
+      try {
+        const res = await lookupPendingBooking(refCode, phone);
+        if (res.ok) {
+          setBooking(res.booking);
+        } else {
+          setBooking(null);
+          setError(toUserFriendlyError(res.error, "Could not find a pending booking with those details."));
+        }
+      } catch (err) {
         setBooking(null);
-        setError(res.error);
+        setError(toUserFriendlyError(err, "Unable to check your booking right now. Please try again."));
       }
     });
   }
@@ -38,13 +44,17 @@ export function BookingsManager() {
     if (!booking) return;
     setError(null);
     startTransition(async () => {
-      const res = await cancelBookingAction(booking.id, booking.customerPhone);
-      if (res.ok) {
-        setBooking(null);
-        setCancelling(false);
-        setSuccessMsg("Your pending booking has been cancelled successfully.");
-      } else {
-        setError(res.error);
+      try {
+        const res = await cancelBookingAction(booking.id, booking.customerPhone);
+        if (res.ok) {
+          setBooking(null);
+          setCancelling(false);
+          setSuccessMsg("Your pending booking has been cancelled successfully.");
+        } else {
+          setError(toUserFriendlyError(res.error, "Could not cancel your booking. Please try again."));
+        }
+      } catch (err) {
+        setError(toUserFriendlyError(err, "Unable to cancel your booking right now. Please try again."));
       }
     });
   }
